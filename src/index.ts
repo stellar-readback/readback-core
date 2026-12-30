@@ -1,7 +1,15 @@
+export type { FeeView, LedgerLimits, MemoView, SequenceRules, TimeLimits, TransactionConditions } from "./conditions.ts";
+export type { DelegateView } from "./delegates.ts";
 export { parseDescriptor, validateDescriptor, validateStructure } from "./descriptor.ts";
 export { formatAmount, formatDuration, formatPercent, formatTimestamp } from "./formats.ts";
+export type {
+  AccountChange, AccountFlag, AccountMergeView, AccountRef, AssetView, ChangeTrustView, ClassicAmount,
+  CreateAccountView, ExplainedOperation, OperationReason, OperationResult, PaymentView, SetOptionsView,
+  TrustLimit, TrustLineView,
+} from "./operations/index.ts";
 export { en, type PhrasePack, sentenceParts, toSentence } from "./phrases.ts";
 export { readAuthPreimage, readInvocation, readTransaction } from "./read.ts";
 export { assetContractId } from "./sac.ts";
+export type { SignerKeyView } from "./signers.ts";
 export { specFromWasm, wasmHash } from "./spec.ts";
 export * from "./types.ts";

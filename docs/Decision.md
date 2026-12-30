@@ -286,3 +286,13 @@ Add it at the end, with the next free ID. Do not change the reason of an old ent
 - **Why:** Reason not recorded. Likely reason: it permits commercial use, and it has a patent license.
 - **Cost:** A user must keep the license and the `NOTICE` file.
 - **Reconsider when:** Only the project owner decides this. A later change needs the agreement of all contributors.
+
+### D26 Show the fee, the memo and the time limits in version 0.1.0
+
+- **Date / status:** 2026-12-30, accepted by the project owner
+- **Decision:** Version 0.1.0 reads and shows the maximum fee (and outer/inner fees for fee-bump transactions), the memo, time bounds, ledger bounds, sequence preconditions, and extra signers on `TransactionView.conditions`.
+- **Context:** Question 1 in section 9 of the PRD (CORE-13, E1). Two transactions that differ only in fee, memo, or time limits previously produced the same `TransactionView`, and a wrong memo can misdirect exchange deposits.
+- **Other options:** Defer these fields to a later version and warn in every result that they are not shown.
+- **Why:** A person signing a transaction must see its fee, memo and preconditions before signing. All values are already in the transaction XDR and need no network request.
+- **Cost:** Adds `conditions` to `TransactionView` and corresponding presentation in CLI and web.
+- **Reconsider when:** Never for safety-critical fields; display details may evolve with user testing.

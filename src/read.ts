@@ -1,9 +1,13 @@
 import * as xdr from "@stellar/stellar-sdk/xdr";
+import { readConditions } from "./conditions.ts";
+import { readDelegates } from "./delegates.ts";
 import {
   type CompiledField, type CompiledFunction, compileNamedFunction, parseDescriptor,
 } from "./descriptor.ts";
 import { formatAmount, formatDuration, formatPercent, formatTimestamp } from "./formats.ts";
 import { measureGaps } from "./gaps.ts";
+import { explainOperation } from "./operations/index.ts";
+import { underlyingAddress } from "./operations/shared.ts";
 import { en } from "./phrases.ts";
 import { builtInFunction, networkId, SAC_DECIMALS, type VerifiedAsset, verifyAsset } from "./sac.ts";
 import { type SourceAnswer, trySource } from "./sources.ts";
@@ -316,7 +320,12 @@ class Reader {
       }
       case "sorobanCredentialsAddressWithDelegates": {
         const head = signed("address_with_delegates", credentials.addressWithDelegates.addressCredentials);
-        return { ...head, root: await this.tree(rootInvocation, head.authorizer) };
+        const delegates = readDelegates(credentials.addressWithDelegates);
+        return {
+          ...head,
+          ...(delegates.length > 0 ? { delegates } : {}),
+          root: await this.tree(rootInvocation, head.authorizer),
+        };
       }
       case "sorobanCredentialsAddress": {
         // Legacy credentials: a node is described only if the root node is described (SEP 5.2).
@@ -364,12 +373,6 @@ function callOf(args: xdr.InvokeContractArgs): Call {
   };
 }
 
-/** A muxed account counts as its underlying account (SEP 5.2). */
-function underlying(account: xdr.MuxedAccount): string {
-  const key = account.type === "keyTypeEd25519" ? account.ed25519 : account.med25519.ed25519;
-  return String(xdr.PublicKey.publicKeyTypeEd25519(key).toJson());
-}
-
 function decode<T>(text: string, what: string, read: (clean: string) => T): T {
   const clean = text.replace(/\s+/g, "");
   if (clean === "") throw new ReadbackError("empty_input", `There is no ${what} to read.`);
@@ -381,16 +384,19 @@ function decode<T>(text: string, what: string, read: (clean: string) => T): T {
   }
 }
 
-/** Explains each contract call of a transaction. */
+/** Explains each contract call and supported classic operation of a transaction. */
 export async function readTransaction(envelopeXdr: string, ctx: ReadContext): Promise<TransactionView> {
   const envelope = decode(envelopeXdr, "transaction", (t) => xdr.TransactionEnvelope.fromXdr(t, "base64") as xdr.TransactionEnvelope);
+  const conditions = readConditions(envelope);
   let feeSource: string | undefined;
   let source: string;
+  let sourceMuxed: xdr.MuxedAccount;
   let account: string;
   let operations: xdr.Operation[];
   if (envelope.type === "envelopeTypeTxV0") {
     const { tx } = envelope.v0;
-    account = String(xdr.PublicKey.publicKeyTypeEd25519(tx.sourceAccountEd25519).toJson());
+    sourceMuxed = xdr.MuxedAccount.keyTypeEd25519(tx.sourceAccountEd25519);
+    account = underlyingAddress(sourceMuxed);
     source = account;
     operations = tx.operations;
   } else {
@@ -401,8 +407,9 @@ export async function readTransaction(envelopeXdr: string, ctx: ReadContext): Pr
     } else {
       tx = envelope.v1.tx;
     }
+    sourceMuxed = tx.sourceAccount;
     source = String(tx.sourceAccount.toJson());
-    account = underlying(tx.sourceAccount);
+    account = underlyingAddress(tx.sourceAccount);
     operations = tx.operations;
   }
 
@@ -412,6 +419,7 @@ export async function readTransaction(envelopeXdr: string, ctx: ReadContext): Pr
     const view: OperationView = {
       index, type: op.body.type, source: op.sourceAccount ? String(op.sourceAccount.toJson()) : null, auth: [],
     };
+    const opSourceMuxed = op.sourceAccount ?? sourceMuxed;
     if (op.body.type === "invokeHostFunction") {
       const { hostFunction, auth } = op.body.invokeHostFunctionOp;
       if (hostFunction.type === "hostFunctionTypeInvokeContract") {
@@ -426,16 +434,18 @@ export async function readTransaction(envelopeXdr: string, ctx: ReadContext): Pr
         view.note = "This operation creates a contract. Readback does not explain it.";
         view.raw = creationLines(hostFunction.value);
       }
-      const operationAccount = op.sourceAccount ? underlying(op.sourceAccount) : account;
+      const operationAccount = op.sourceAccount ? underlyingAddress(op.sourceAccount) : account;
       for (const entry of auth) view.auth.push(await reader.entry(entry, operationAccount));
     } else {
-      view.note = "This operation is not a contract call. Readback does not explain it.";
       const { value } = op.body;
       if (value !== null && value !== undefined) view.raw = jsonLines(value.toJson());
+      const explained = explainOperation(op.body, opSourceMuxed);
+      if (explained?.explained) view.explanation = explained.operation;
+      else view.note = "This operation is not a contract call. Readback does not explain it.";
     }
     views.push(view);
   }
-  return { source, ...(feeSource === undefined ? {} : { feeSource }), operations: views };
+  return { source, ...(feeSource === undefined ? {} : { feeSource }), conditions, operations: views };
 }
 
 /** Explains one authorization entry that a wallet must sign alone (SEP-43 `signAuthEntry`). */

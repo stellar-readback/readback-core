@@ -1,12 +1,7 @@
-// Scaffold for CORE-16. Not connected. No behaviour yet.
-// Task: https://github.com/stellar-readback/readback-core/blob/main/ROADMAP.md#m2-complete-reading
-// What belongs here: the explanation of `setOptions`. This operation can give another person control of the account.
-// XDR: `SetOptionsOp` has nine settings. Each one can be null, which means "no change".
-
 import type * as xdr from "@stellar/stellar-sdk/xdr";
-import type { SignerKeyView } from "../signers.ts";
+import { readSignerKey, type SignerKeyView } from "../signers.ts";
 import type { Satisfies } from "../type-checks.ts";
-import type { AccountRef, OperationResult } from "./shared.ts";
+import { accountRef, type AccountRef, type OperationResult } from "./shared.ts";
 
 export type AccountFlag = "auth_required" | "auth_revocable" | "auth_immutable" | "auth_clawback_enabled";
 
@@ -18,14 +13,27 @@ export interface AccountFlagBits {
   auth_clawback_enabled: 8;
 }
 
-/** One setting that changes. The names are the names in the XDR. The network permits a weight or a threshold from 0 to 255. */
+const KNOWN_FLAGS: [number, AccountFlag][] = [
+  [1, "auth_required"],
+  [2, "auth_revocable"],
+  [4, "auth_immutable"],
+  [8, "auth_clawback_enabled"],
+];
+const ALL_KNOWN_FLAG_BITS = 1 | 2 | 4 | 8;
+
+function readFlags(mask: number): AccountFlag[] | null {
+  if (!Number.isInteger(mask) || mask < 0 || (mask & ~ALL_KNOWN_FLAG_BITS) !== 0) return null;
+  return KNOWN_FLAGS.filter(([bit]) => (mask & bit) !== 0).map(([, name]) => name);
+}
+
+/** One setting that changes. The names are the names in the XDR. */
 export type AccountChange =
   | { setting: "inflationDest"; account: string }
   | { setting: "clearFlags" | "setFlags"; flags: AccountFlag[] }
   /** The weight of the key of the account itself. With 0, this key cannot sign alone or together with others. */
   | { setting: "masterWeight"; weight: number }
   | { setting: "lowThreshold" | "medThreshold" | "highThreshold"; weight: number }
-  /** An empty text removes the domain. The text is untrusted, and it can have any bytes. Escape it as `rawValue` does. */
+  /** An empty text removes the domain. Control characters and invalid UTF-8 bytes are escaped via SEP-51. */
   | { setting: "homeDomain"; domain: string }
   /** The weight 0 removes the signer. */
   | { setting: "signer"; key: SignerKeyView; weight: number };
@@ -38,14 +46,50 @@ export type SettingNames = Satisfies<Record<SettingName, true>, Record<AccountCh
 export interface SetOptionsView {
   kind: "setOptions";
   account: AccountRef;
-  /**
-   * Only the settings that are not null, in the order of the XDR. It can be empty.
-   *
-   * Open question: core does not know the old values. A weight of 1 can be a change or the same value as now.
-   * Must the text say this?
-   */
+  /** Only the settings that are not null, in the order of the XDR. It can be empty. */
   changes: AccountChange[];
 }
 
-/** Planned function. `source` is the account whose settings change. */
-export type ReadSetOptions = (op: xdr.SetOptionsOp, source: xdr.MuxedAccount) => OperationResult<SetOptionsView>;
+/** Explains a classic `setOptions` operation. Fails closed on unknown flag bits. */
+export function readSetOptions(op: xdr.SetOptionsOp, source: xdr.MuxedAccount): OperationResult<SetOptionsView> {
+  const changes: AccountChange[] = [];
+  if (op.inflationDest !== null) {
+    changes.push({ setting: "inflationDest", account: String(op.inflationDest.toJson()) });
+  }
+  if (op.clearFlags !== null) {
+    const flags = readFlags(op.clearFlags);
+    if (!flags) return { explained: false, reason: "unknown_value" };
+    changes.push({ setting: "clearFlags", flags });
+  }
+  if (op.setFlags !== null) {
+    const flags = readFlags(op.setFlags);
+    if (!flags) return { explained: false, reason: "unknown_value" };
+    changes.push({ setting: "setFlags", flags });
+  }
+  if (op.masterWeight !== null) {
+    changes.push({ setting: "masterWeight", weight: op.masterWeight });
+  }
+  if (op.lowThreshold !== null) {
+    changes.push({ setting: "lowThreshold", weight: op.lowThreshold });
+  }
+  if (op.medThreshold !== null) {
+    changes.push({ setting: "medThreshold", weight: op.medThreshold });
+  }
+  if (op.highThreshold !== null) {
+    changes.push({ setting: "highThreshold", weight: op.highThreshold });
+  }
+  if (op.homeDomain !== null) {
+    changes.push({ setting: "homeDomain", domain: op.homeDomain.toJson() });
+  }
+  if (op.signer !== null) {
+    changes.push({ setting: "signer", key: readSignerKey(op.signer.key), weight: op.signer.weight });
+  }
+  return {
+    explained: true,
+    operation: {
+      kind: "setOptions",
+      account: accountRef(source),
+      changes,
+    },
+  };
+}

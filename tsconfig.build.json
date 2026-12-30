@@ -7,12 +7,5 @@
   },
   "include": [
     "src"
-  ],
-  "exclude": [
-    "src/operations",
-    "src/conditions.ts",
-    "src/delegates.ts",
-    "src/signers.ts",
-    "src/type-checks.ts"
   ]
 }

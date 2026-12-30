@@ -1,4 +1,7 @@
 import type * as xdr from "@stellar/stellar-sdk/xdr";
+import type { TransactionConditions } from "./conditions.ts";
+import type { DelegateView } from "./delegates.ts";
+import type { ExplainedOperation } from "./operations/index.ts";
 
 /** The commit of the draft SEP "Contract Display Descriptors" that this package follows. */
 export const SEP_COMMIT = "19e64bc5f3f48b5ee204181e1745c24640f58653";
@@ -157,6 +160,8 @@ export interface AuthEntryView {
   expirationLedger: number | null;
   /** True for legacy credentials: the signature does not cover the address. */
   addressNotSigned: boolean;
+  /** Present on `address_with_delegates` entries when delegates are listed. */
+  delegates?: DelegateView[];
   root: AuthNodeView;
 }
 
@@ -166,16 +171,20 @@ export interface OperationView {
   type: string;
   source: string | null;
   invocation?: InvocationView;
+  /** Structured explanation for supported classic operations (payment, createAccount, changeTrust, setOptions, accountMerge). */
+  explanation?: ExplainedOperation;
   auth: AuthEntryView[];
   /** Set for an operation that Readback does not explain. */
   note?: string;
-  /** The full contents of an operation that Readback does not explain. */
+  /** The full raw contents of a non-contract operation. */
   raw?: Line[];
 }
 
 export interface TransactionView {
   source: string;
   feeSource?: string;
+  /** Fee, memo, time/ledger/sequence preconditions, and extra signers. */
+  conditions: TransactionConditions;
   operations: OperationView[];
 }
 
