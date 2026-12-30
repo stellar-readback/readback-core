@@ -3,6 +3,9 @@
 ## 0.1.0 (not released)
 
 - Reads transactions, permissions and single calls, and checks label files.
+- Reads transaction conditions (`fee`, `memo`, `time`, `ledgers`, `sequence`, `extraSigners`) for V0, V1 and fee-bump transactions, including all four signer key types.
+- Explains classic operations (`payment`, `createAccount`, `changeTrust` including liquidity pool IDs, `setOptions` and `accountMerge`) while keeping raw contents.
+- Reads delegate trees on `address_with_delegates` authorization entries.
 - Built-in explanations for `transfer`, `approve`, `burn` and `trust` (naming the asset via `{Asset}`) of Stellar assets.
 - Counts unlabelled struct/tuple members (`unshownMembers`) and out-of-bounds list fields (`outsideFields`) alongside SEP `omitted` and `unshownItems`.
 - Distinguishes failed label/token sources (`descriptor_source_failed`, `Line.tokenFailed`) from missing data.

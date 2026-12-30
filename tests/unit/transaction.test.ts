@@ -14,15 +14,30 @@ it("records the SEP commit", () => {
 });
 
 describe("operations", () => {
-  it("a classic operation has a note and no invocation", async () => {
-    const view = await readTransaction(envelope([paymentOp(BOB, "10000000")]), context());
+  it("an explained classic payment has explanation and raw, and an unexplained classic operation has a note and raw", async () => {
+    const sellOffer: Json = {
+      source_account: null,
+      body: {
+        manage_sell_offer: {
+          selling: "native",
+          buying: { credit_alphanum4: { asset_code: "USDC", issuer: BOB } },
+          amount: "10000000",
+          price: { n: 1, d: 2 },
+          offer_id: "0",
+        },
+      },
+    };
+    const view = await readTransaction(envelope([paymentOp(BOB, "10000000"), sellOffer]), context());
     expect(view.source).toBe(ALICE);
     expect(view.feeSource).toBeUndefined();
-    expect(view.operations).toHaveLength(1);
-    expect(view.operations[0]).toMatchObject({ index: 0, source: null, auth: [] });
+    expect(view.operations).toHaveLength(2);
+    expect(view.operations[0]).toMatchObject({ index: 0, source: null, auth: [], explanation: { kind: "payment" } });
     expect(view.operations[0]?.invocation).toBeUndefined();
-    expect(view.operations[0]?.note ?? "").not.toBe("");
+    expect((view.operations[0]?.raw ?? []).length).toBeGreaterThan(0);
     expect(view.operations[0]?.type).toMatch(/payment/i);
+    expect(view.operations[1]?.explanation).toBeUndefined();
+    expect(view.operations[1]?.note ?? "").not.toBe("");
+    expect((view.operations[1]?.raw ?? []).length).toBeGreaterThan(0);
   });
 
   it("a contract call in a transaction is read", async () => {

@@ -214,7 +214,7 @@ Do not put a number here without its source.
 
 ## 9. Open product questions
 
-1. Must Readback show the fee, the memo and the time limits? A memo can decide who gets a payment at an exchange.
+1. Must Readback show the fee, the memo and the time limits? A memo can decide who gets a payment at an exchange. **Decided: yes — see [D26](Decision.md#d26-show-the-fee-the-memo-and-the-time-limits-in-version-010).**
 2. Is a "draft" note sufficient for a person with no technical knowledge? Or must draft labels be off until a review?
 3. Is one reviewer sufficient? Must a label file with `auth` need two?
 4. Which list of known tokens must the apps use, and who keeps it correct?

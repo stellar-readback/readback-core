@@ -1,8 +1,5 @@
-// Scaffold for CORE-14 and CORE-16. Not connected. No behaviour yet.
-// Task: https://github.com/stellar-readback/readback-core/blob/main/ROADMAP.md#m2-complete-reading
-// What belongs here: the view of a signer key. `setOptions` can add one, and a transaction can demand extra ones.
-
-import type * as xdr from "@stellar/stellar-sdk/xdr";
+import { bytesToHex } from "@noble/hashes/utils.js";
+import * as xdr from "@stellar/stellar-sdk/xdr";
 import type { Satisfies } from "./type-checks.ts";
 
 /**
@@ -26,5 +23,20 @@ export type SignerKinds = Satisfies<Record<xdr.SignerKeyVariantName, SignerKeyVi
   signerKeyTypeEd25519SignedPayload: "signed_payload";
 }>;
 
-/** Planned function. */
-export type ReadSignerKey = (key: xdr.SignerKey) => SignerKeyView;
+/** Converts an XDR signer key into a JSON-safe view. */
+export function readSignerKey(key: xdr.SignerKey): SignerKeyView {
+  const address = String(key.toJson());
+  switch (key.type) {
+    case "signerKeyTypeEd25519":
+      return { kind: "ed25519", address };
+    case "signerKeyTypePreAuthTx":
+      return { kind: "pre_auth_tx", address };
+    case "signerKeyTypeHashX":
+      return { kind: "hash_x", address };
+    case "signerKeyTypeEd25519SignedPayload": {
+      const { ed25519, payload } = key.ed25519SignedPayload;
+      const account = String(xdr.PublicKey.publicKeyTypeEd25519(ed25519).toJson());
+      return { kind: "signed_payload", address, account, payload: bytesToHex(payload) };
+    }
+  }
+}

@@ -1,10 +1,5 @@
-// Scaffold for CORE-15. Not connected. No behaviour yet.
-// Task: https://github.com/stellar-readback/readback-core/blob/main/ROADMAP.md#m2-complete-reading
-// What belongs here: the explanation of `payment`.
-// XDR: `PaymentOp` has `destination` (can be muxed), `asset` and `amount`.
-
 import type * as xdr from "@stellar/stellar-sdk/xdr";
-import type { AccountRef, ClassicAmount, OperationResult } from "./shared.ts";
+import { accountRef, type AccountRef, assetView, classicAmount, type ClassicAmount, type OperationResult } from "./shared.ts";
 
 export interface PaymentView {
   kind: "payment";
@@ -14,5 +9,15 @@ export interface PaymentView {
   amount: ClassicAmount;
 }
 
-/** Planned function. `source` is the account that pays. */
-export type ReadPayment = (op: xdr.PaymentOp, source: xdr.MuxedAccount) => OperationResult<PaymentView>;
+/** Explains a classic `payment` operation. */
+export function readPayment(op: xdr.PaymentOp, source: xdr.MuxedAccount): OperationResult<PaymentView> {
+  return {
+    explained: true,
+    operation: {
+      kind: "payment",
+      from: accountRef(source),
+      to: accountRef(op.destination),
+      amount: classicAmount(op.amount, assetView(op.asset)),
+    },
+  };
+}

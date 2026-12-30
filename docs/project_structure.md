@@ -47,11 +47,11 @@ This repo is one npm package, `stellar-readback`. It also holds the documents fo
 │   ├── phrases.ts             Sentences and the small English pack
 │   ├── json.ts                Strict JSON parser
 │   ├── rpc.ts                 Second entry. The only file that uses the network
-│   ├── operations/            Scaffold: classic operations, one file for each
-│   ├── conditions.ts          Scaffold: fee, memo and limits
-│   ├── signers.ts             Scaffold: signer keys
-│   ├── delegates.ts           Scaffold: delegate accounts of a permission
-│   └── type-checks.ts         Scaffold: compares our names with the names of the SDK
+│   ├── operations/            Classic operation explainers (`payment`, `createAccount`, `changeTrust`, `setOptions`, `accountMerge`)
+│   ├── conditions.ts          Transaction fee, memo, time/ledger/sequence preconditions and extra signers
+│   ├── signers.ts             All four Stellar signer key types (G, T, X, P)
+│   ├── delegates.ts           Delegate account trees on `address_with_delegates` permissions
+│   └── type-checks.ts         Compile-time checks comparing our names with the names of the SDK
 ├── tests/
 │   ├── fixtures/
 │   │   ├── NOTICE.md          Source of the data
@@ -105,14 +105,6 @@ Use these steps to start such a task:
 
 | Path | Task | State |
 |---|---|---|
-| `src/operations/shared.ts`, `payment.ts`, `create-account.ts`, `index.ts` | CORE-15 | scaffold |
-| `src/operations/change-trust.ts`, `set-options.ts`, `account-merge.ts` | CORE-16 | scaffold |
-| `src/signers.ts` | CORE-14, CORE-16 | scaffold |
-| `src/type-checks.ts` | CORE-14, CORE-15, CORE-16 | scaffold |
-| `src/conditions.ts` | CORE-14 | scaffold |
-| `src/delegates.ts` | CORE-17 | scaffold |
-| `tests/unit/operations/` | CORE-15, CORE-16 | scaffold |
-| `tests/unit/conditions.test.ts`, `signers.test.ts`, `delegates.test.ts` | The task of the file with the same name | scaffold |
 | `tests/fixtures/rpc/` | CORE-22 | scaffold |
 | `tests/package/` | CORE-27 | scaffold |
 

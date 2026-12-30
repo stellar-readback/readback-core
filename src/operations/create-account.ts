@@ -1,10 +1,5 @@
-// Scaffold for CORE-15. Not connected. No behaviour yet.
-// Task: https://github.com/stellar-readback/readback-core/blob/main/ROADMAP.md#m2-complete-reading
-// What belongs here: the explanation of `createAccount`.
-// XDR: `CreateAccountOp` has `destination` (never muxed) and `startingBalance`, always in XLM.
-
 import type * as xdr from "@stellar/stellar-sdk/xdr";
-import type { AccountRef, ClassicAmount, OperationResult } from "./shared.ts";
+import { accountRef, type AccountRef, classicAmount, type ClassicAmount, type OperationResult } from "./shared.ts";
 
 export interface CreateAccountView {
   kind: "createAccount";
@@ -16,5 +11,15 @@ export interface CreateAccountView {
   startingBalance: ClassicAmount;
 }
 
-/** Planned function. `source` is the account that pays. */
-export type ReadCreateAccount = (op: xdr.CreateAccountOp, source: xdr.MuxedAccount) => OperationResult<CreateAccountView>;
+/** Explains a classic `createAccount` operation. */
+export function readCreateAccount(op: xdr.CreateAccountOp, source: xdr.MuxedAccount): OperationResult<CreateAccountView> {
+  return {
+    explained: true,
+    operation: {
+      kind: "createAccount",
+      from: accountRef(source),
+      newAccount: String(op.destination.toJson()),
+      startingBalance: classicAmount(op.startingBalance, { kind: "native" }),
+    },
+  };
+}
