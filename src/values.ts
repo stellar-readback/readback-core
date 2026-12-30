@@ -73,43 +73,6 @@ export function follow(path: CompiledPath, inputs: Input[], args: xdr.ScVal[], s
   return value === undefined ? { found: "mismatch" } : { found: "value", value };
 }
 
-/**
- * Counts the list items that no path goes into. Without this count, a call could hide an
- * important item behind the items that a label file shows.
- */
-export function unshownItems(paths: CompiledPath[], inputs: Input[], args: xdr.ScVal[], spec: SpecIndex): number {
-  const lists = new Map<string, { size: number; reached: Set<number> }>();
-  for (const { steps } of paths) {
-    const position = inputs.findIndex((i) => i.name === steps[0]);
-    let type = inputs[position]?.type;
-    let value: xdr.ScVal | undefined = args[position];
-    const place: (string | number)[] = [position];
-    for (const pathStep of steps.slice(1)) {
-      const next = type && stepInto(spec, type, pathStep);
-      if (!value || !next?.ok) break;
-      if (next.step.how === "member") {
-        const { name } = next.step;
-        value = value.type === "scvMap" ? value.map?.find((e) => e.key.type === "scvSymbol" && e.key.sym.toJson() === name)?.val : undefined;
-        place.push(name);
-      } else {
-        if (value.type !== "scvVec" || value.vec === null) break;
-        const list: xdr.ScVal[] = value.vec;
-        const index = next.step.index < 0 ? list.length + next.step.index : next.step.index;
-        if (next.step.how === "element") {
-          const key = JSON.stringify(place);
-          const seen = lists.get(key) ?? { size: list.length, reached: new Set<number>() };
-          if (list[index] !== undefined) seen.reached.add(index);
-          lists.set(key, seen);
-        }
-        value = list[index];
-        place.push(index);
-      }
-      type = next.type;
-    }
-  }
-  return [...lists.values()].reduce((sum, { size, reached }) => sum + size - reached.size, 0);
-}
-
 const SCALARS = new Map<xdr.ScSpecTypeDefVariantName, xdr.ScValVariantName>([
   ["scSpecTypeU32", "scvU32"], ["scSpecTypeI32", "scvI32"], ["scSpecTypeU64", "scvU64"], ["scSpecTypeI64", "scvI64"],
   ["scSpecTypeU128", "scvU128"], ["scSpecTypeI128", "scvI128"], ["scSpecTypeTimepoint", "scvTimepoint"],

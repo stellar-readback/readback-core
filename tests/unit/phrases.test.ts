@@ -1,11 +1,13 @@
 // PRD R16 (phrases) and S1 (words that are not permitted)
 import { describe, expect, it } from "vitest";
-import { en, type InvocationView, type Line, type PhrasePack, type ReasonCode, toSentence } from "../../src/index.ts";
+import { en, type InvocationView, type Line, type PhrasePack, type ReasonCode, sentenceParts, toSentence } from "../../src/index.ts";
+import { ALICE, TOKEN, USDC } from "../helpers/build.ts";
 
 const REASONS: ReasonCode[] = [
-  "no_descriptor", "invalid_descriptor", "contract_unresolved", "state_changed_since", "spec_missing", "argument_mismatch",
-  "decimals_disagree", "bad_symbol", "bad_timestamp", "enum_unlisted", "asset_mismatch", "sac_function_not_covered", "no_auth_path",
-  "not_authorizer", "legacy_root_not_described", "legacy_preimage", "unsupported_credentials",
+  "no_descriptor", "invalid_descriptor", "descriptor_source_failed", "contract_unresolved", "state_changed_since", "spec_missing",
+  "argument_mismatch", "decimals_disagree", "bad_symbol", "bad_timestamp", "enum_unlisted", "asset_mismatch",
+  "sac_function_not_covered", "no_auth_path", "not_authorizer", "legacy_root_not_described", "legacy_preimage",
+  "unsupported_credentials",
 ];
 
 const pack = (sentence?: string): PhrasePack => ({
@@ -61,6 +63,46 @@ describe("toSentence", () => {
     const raw: InvocationView = { contract: "C", functionName: "f", raw: [], described: false, reason, reasonText: "English text" };
     expect(toSentence(raw, pack(SENTENCE))).toBe(`reason ${reason}`);
   });
+
+  it("marks an unverified token with its short contract ID in toSentence and sentenceParts (CORE-7)", () => {
+    const unverifiedView: InvocationView = {
+      contract: TOKEN,
+      functionName: "transfer",
+      raw: [],
+      described: true,
+      intent: "Send tokens",
+      omitted: 0,
+      fields: [
+        { label: "Amount", value: "100 POOL", unverified: true, tokenContract: TOKEN },
+        { label: "Recipient", value: "GB" },
+      ],
+    };
+    const shortId = `${TOKEN.slice(0, 4)}…${TOKEN.slice(-4)}`;
+    const expected = `Send 100 POOL (unverified, ${shortId}) to GB`;
+    expect(toSentence(unverifiedView, pack(SENTENCE))).toBe(expected);
+    const joined = sentenceParts(unverifiedView, pack(SENTENCE)).map((part) => (typeof part === "string" ? part : part.value)).join("");
+    expect(joined).toBe(expected);
+  });
+
+  it("substitutes {Asset} from assetLabel for Add trustline and falls back to title if missing (CORE-9)", () => {
+    const trustView: InvocationView = {
+      contract: TOKEN,
+      functionName: "trust",
+      raw: [],
+      assetLabel: USDC,
+      described: true,
+      intent: "Add trustline",
+      omitted: 0,
+      fields: [{ label: "Account", value: ALICE }],
+    };
+    expect(en.intents["Add trustline"]?.sentence).toBe("Let {Account} hold {Asset}");
+    expect(toSentence(trustView, en)).toBe(`Let ${ALICE} hold ${USDC}`);
+    const joined = sentenceParts(trustView, en).map((part) => (typeof part === "string" ? part : part.value)).join("");
+    expect(joined).toBe(`Let ${ALICE} hold ${USDC}`);
+
+    const noAsset: InvocationView = { ...trustView, assetLabel: undefined };
+    expect(toSentence(noAsset, en)).toBe("Add trustline");
+  });
 });
 
 describe("the English pack", () => {
@@ -88,5 +130,10 @@ describe("the English pack", () => {
   it("does not say you in a sentence", () => {
     // A placeholder is a label key, such as {You pay}. The person does not see it.
     expect(sentences.join("\n").replace(/\{[^}]*\}/g, "")).not.toMatch(/\byou(r|rs)?\b/i);
+  });
+
+  it("state_changed_since explains that contract data changed and code may have changed too (CORE-10)", () => {
+    expect(en.reasons.state_changed_since).toMatch(/data/i);
+    expect(en.reasons.state_changed_since).toMatch(/code/i);
   });
 });

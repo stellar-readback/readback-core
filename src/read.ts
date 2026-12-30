@@ -3,15 +3,17 @@ import {
   type CompiledField, type CompiledFunction, compileNamedFunction, parseDescriptor,
 } from "./descriptor.ts";
 import { formatAmount, formatDuration, formatPercent, formatTimestamp } from "./formats.ts";
+import { measureGaps } from "./gaps.ts";
 import { en } from "./phrases.ts";
 import { builtInFunction, networkId, SAC_DECIMALS, type VerifiedAsset, verifyAsset } from "./sac.ts";
+import { type SourceAnswer, trySource } from "./sources.ts";
 import { indexSpec, type SpecIndex, wasmHash } from "./spec.ts";
 import {
   type AuthEntryView, type AuthNodeView, type ContractInfo, type CreationView, type DescriptorDocument,
   type InvocationView, type Line, type OperationView, ReadbackError, type ReadContext, type ReasonCode,
   type TokenMetadata, type TransactionView,
 } from "./types.ts";
-import { follow, hasForm, integerOf, plainAddress, rawValue, unshownItems } from "./values.ts";
+import { follow, hasForm, integerOf, plainAddress, rawValue } from "./values.ts";
 
 interface Call {
   contract: string;
@@ -37,6 +39,7 @@ interface Token {
   issuer: string | null;
   decimalsUnverified: boolean;
   symbolUnverified: boolean;
+  failed: boolean;
 }
 
 type Resolved =
@@ -52,8 +55,8 @@ const EMPTY_SPEC: SpecIndex = { functions: new Map(), structs: new Map() };
 class Reader {
   private readonly ctx: ReadContext;
   private readonly contracts = new Map<string, Promise<Resolved>>();
-  private readonly documents = new Map<string, Promise<DescriptorDocument | "invalid" | null>>();
-  private readonly tokens = new Map<string, Promise<TokenMetadata[]>>();
+  private readonly documents = new Map<string, Promise<DescriptorDocument | "invalid" | "failed" | null>>();
+  private readonly tokens = new Map<string, Promise<SourceAnswer<TokenMetadata[]>>>();
 
   constructor(ctx: ReadContext) {
     this.ctx = ctx;
@@ -84,16 +87,12 @@ class Reader {
     });
   }
 
-  private document(hash: string): Promise<DescriptorDocument | "invalid" | null> {
+  private document(hash: string): Promise<DescriptorDocument | "invalid" | "failed" | null> {
     return this.once(this.documents, hash, async () => {
-      let text: string | null;
-      try {
-        text = await this.ctx.descriptors.find(hash);
-      } catch {
-        return null;
-      }
-      if (text === null) return null;
-      const parsed = parseDescriptor(text);
+      const answer = await trySource(() => this.ctx.descriptors.find(hash));
+      if (!answer.answered) return "failed";
+      if (answer.value === null) return null;
+      const parsed = parseDescriptor(answer.value);
       if (!parsed.ok) return "invalid";
       return parsed.document.wasm_hashes.includes(hash) ? parsed.document : null;
     });
@@ -110,6 +109,7 @@ class Reader {
       return { rule, spec: EMPTY_SPEC, asset: resolved.asset };
     }
     const document = await this.document(resolved.hash);
+    if (document === "failed") throw new NotDescribed("descriptor_source_failed");
     if (document === "invalid") throw new NotDescribed("invalid_descriptor");
     if (!document || !Object.hasOwn(document.functions, call.functionName)) throw new NotDescribed("no_descriptor");
     if (!resolved.spec) throw new NotDescribed("spec_missing");
@@ -120,7 +120,9 @@ class Reader {
 
   /** Scale and symbol of a token (SEP 3.1 and 5.3). */
   private async token(id: string): Promise<Token> {
-    const unknown: Token = { decimals: null, symbol: null, issuer: null, decimalsUnverified: false, symbolUnverified: false };
+    const unknown: Token = {
+      decimals: null, symbol: null, issuer: null, decimalsUnverified: false, symbolUnverified: false, failed: false,
+    };
     const resolved = await this.resolve(id);
     if (resolved.kind === "asset") {
       // The code and issuer of a Stellar asset cannot come from another source.
@@ -128,14 +130,9 @@ class Reader {
         ? { ...unknown, decimals: SAC_DECIMALS, symbol: resolved.asset.code, issuer: resolved.asset.issuer }
         : unknown;
     }
-    const sources = await this.once(this.tokens, id, async () => {
-      try {
-        return await this.ctx.resolver.token(id);
-      } catch {
-        return [];
-      }
-    });
-    const ordered = [...sources].sort((a, b) => Number(a.source === "contract") - Number(b.source === "contract"));
+    const answer = await this.once(this.tokens, id, () => trySource(() => this.ctx.resolver.token(id)));
+    if (!answer.answered) return { ...unknown, failed: true };
+    const ordered = [...answer.value].sort((a, b) => Number(a.source === "contract") - Number(b.source === "contract"));
     if (new Set(ordered.map((s) => s.decimals).filter((d) => d !== null)).size > 1) throw new NotDescribed("decimals_disagree");
     if (ordered.some((s) => s.symbol !== null && !/^[\x20-\x7e]+$/.test(s.symbol))) throw new NotDescribed("bad_symbol");
 
@@ -149,6 +146,7 @@ class Reader {
       issuer: null,
       decimalsUnverified: scaleSource?.source === "contract",
       symbolUnverified: nameSource?.source === "contract",
+      failed: false,
     };
   }
 
@@ -157,10 +155,12 @@ class Reader {
     if (token.decimals === null) {
       // The contract of the call is always shown. Another token must be named here.
       const name = token.symbol === null && tokenId !== contract ? ` ${tokenId}` : "";
-      return { label, value: `${value} (raw units)${name}`, unscaled: true };
+      const line: Line = { label, value: `${value} (raw units)${name}`, unscaled: true, tokenContract: tokenId };
+      if (token.failed) line.tokenFailed = true;
+      return line;
     }
     const unit = token.symbol === null ? tokenId : token.issuer === null ? token.symbol : `${token.symbol}:${token.issuer}`;
-    const line: Line = { label, value: `${formatAmount(value, token.decimals)} ${unit}` };
+    const line: Line = { label, value: `${formatAmount(value, token.decimals)} ${unit}`, tokenContract: tokenId };
     if (token.decimalsUnverified || token.symbolUnverified) line.unverified = true;
     return line;
   }
@@ -218,18 +218,20 @@ class Reader {
       }
       shown.push({ field, value: walk.value, tokenId });
     }
+    let authAddress: string | undefined;
     if (rule.auth) {
       const end = follow(rule.auth, rule.inputs, call.args, spec);
       const address = end.found === "value" ? plainAddress(end.value) : null;
       if (address === null) throw mismatch();
       if (role.kind === "node" && address !== role.authorizer) throw new NotDescribed("not_authorizer");
+      authAddress = address;
     }
 
     const fields: Line[] = [];
     for (const item of shown) fields.push(await this.field(item.field, item.value, item.tokenId, call.contract));
     const listed = new Set(rule.fields.map((f) => f.path.steps[0]));
     const paths = rule.fields.flatMap((f) => (f.token === null || f.token === "self" ? [f.path] : [f.path, f.token]));
-    const unshown = unshownItems(paths, rule.inputs, call.args, spec);
+    const gaps = measureGaps(paths, rule.inputs, call.args, spec, listed, skipped);
     return {
       contract: call.contract,
       functionName: call.functionName,
@@ -238,8 +240,11 @@ class Reader {
       described: true,
       intent: rule.intent,
       fields,
-      omitted: rule.inputs.filter((i) => !listed.has(i.name)).length + skipped,
-      ...(unshown > 0 ? { unshownItems: unshown } : {}),
+      omitted: gaps.omitted,
+      ...(gaps.unshownItems > 0 ? { unshownItems: gaps.unshownItems } : {}),
+      ...(gaps.unshownMembers > 0 ? { unshownMembers: gaps.unshownMembers } : {}),
+      ...(gaps.outsideFields > 0 ? { outsideFields: gaps.outsideFields } : {}),
+      ...(authAddress === undefined ? {} : { authAddress }),
     };
   }
 

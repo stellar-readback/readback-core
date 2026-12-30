@@ -39,7 +39,9 @@ This repo is one npm package, `stellar-readback`. It also holds the documents fo
 │   ├── read.ts                Reads a transaction, a permission or a call
 │   ├── descriptor.ts          Reads and checks a label file
 │   ├── spec.ts                Contract interface and path steps
-│   ├── values.ts              Raw text, paths, count of unshown items
+│   ├── values.ts              Raw text, paths and value checks
+│   ├── gaps.ts                Counts of unlabelled values (`omitted`, `unshownItems`, `unshownMembers`, `outsideFields`)
+│   ├── sources.ts             Distinguishes empty answers from failed data sources
 │   ├── sac.ts                 Stellar assets and their built-in rules
 │   ├── formats.ts             Text for amounts, percentages and times
 │   ├── phrases.ts             Sentences and the small English pack
@@ -49,8 +51,6 @@ This repo is one npm package, `stellar-readback`. It also holds the documents fo
 │   ├── conditions.ts          Scaffold: fee, memo and limits
 │   ├── signers.ts             Scaffold: signer keys
 │   ├── delegates.ts           Scaffold: delegate accounts of a permission
-│   ├── gaps.ts                Scaffold: counts of values with no label
-│   ├── sources.ts             Scaffold: a data source that failed
 │   └── type-checks.ts         Scaffold: compares our names with the names of the SDK
 ├── tests/
 │   ├── fixtures/
@@ -110,11 +110,9 @@ Use these steps to start such a task:
 | `src/signers.ts` | CORE-14, CORE-16 | scaffold |
 | `src/type-checks.ts` | CORE-14, CORE-15, CORE-16 | scaffold |
 | `src/conditions.ts` | CORE-14 | scaffold |
-| `src/gaps.ts` | CORE-4, CORE-5 | scaffold |
-| `src/sources.ts` | CORE-6 | scaffold |
 | `src/delegates.ts` | CORE-17 | scaffold |
 | `tests/unit/operations/` | CORE-15, CORE-16 | scaffold |
-| `tests/unit/conditions.test.ts`, `signers.test.ts`, `gaps.test.ts`, `sources.test.ts`, `delegates.test.ts` | The task of the file with the same name | scaffold |
+| `tests/unit/conditions.test.ts`, `signers.test.ts`, `delegates.test.ts` | The task of the file with the same name | scaffold |
 | `tests/fixtures/rpc/` | CORE-22 | scaffold |
 | `tests/package/` | CORE-27 | scaffold |
 
@@ -124,12 +122,8 @@ These tasks change files that exist, so there is no scaffold for them.
 
 | Task | File |
 |---|---|
-| CORE-7 | `src/types.ts`, `src/read.ts`, `src/phrases.ts` |
-| CORE-8 | `src/types.ts`, `src/read.ts` |
-| CORE-9, CORE-10 | `src/phrases.ts` |
-| CORE-11, CORE-12, CORE-18 | `src/rpc.ts` |
+| CORE-18 | `src/rpc.ts` |
 | CORE-20 | `src/read.ts` |
-| CORE-21 | `tests/unit/`: a case in an existing test file |
 | CORE-19 | `.github/workflows/ci.yml` |
 
 The other tasks in [ROADMAP.md](../ROADMAP.md) are documents, settings, releases or decisions of a person.

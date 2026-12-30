@@ -12,9 +12,7 @@
     "src/operations",
     "src/conditions.ts",
     "src/delegates.ts",
-    "src/gaps.ts",
     "src/signers.ts",
-    "src/sources.ts",
     "src/type-checks.ts"
   ]
 }
