@@ -72,7 +72,7 @@ All 23 public test cases of the proposal agree with this library. They are in `t
 
 ## For developers
 
-You need Node 22.12 or later. This repo uses no sibling repo.
+To use this package, you need Node 22.12 or later. To develop it, you need Node 22.18 or later. This repo uses no sibling repo.
 
 ```sh
 npm ci
@@ -85,6 +85,8 @@ npm run build
 | `npm run typecheck` | Checks the types |
 | `npm run lint` | Checks the code style |
 | `npm test` | Runs the unit and integration tests |
+
+More documents: [roadmap](ROADMAP.md), [project structure](docs/project_structure.md), [constraints for AI agents](docs/Constraints.md), [architecture](docs/ARCHITECTURE.md), [data flow](docs/FLOW.md) and [decisions](docs/Decision.md).
 
 ## The four repos
 
