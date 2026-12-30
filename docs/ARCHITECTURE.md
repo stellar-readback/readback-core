@@ -57,7 +57,7 @@ Rules for the direction:
 | [`src/json.ts`](../src/json.ts) | A strict JSON parser. It rejects duplicate keys and more than 500 levels |
 | [`src/descriptor.ts`](../src/descriptor.ts) | `parseDescriptor`, `validateDescriptor`, `validateStructure`. Compiles a function descriptor against the interface |
 | [`src/spec.ts`](../src/spec.ts) | Reads the `contractspecv0` section of a Wasm file, indexes it, and follows one path step through the types |
-| [`src/values.ts`](../src/values.ts) | Raw text of a value, following a path through values, the type check, and the count of unshown list items |
+| [`src/values.ts`](../src/values.ts) | Raw text of a value, following a path through values, the type check, and the facts about extreme numbers |
 | [`src/sac.ts`](../src/sac.ts) | Proves a Stellar asset by its hash. Holds the four built-in rules |
 | [`src/formats.ts`](../src/formats.ts) | Exact text for amounts, percentages, times and durations |
 | [`src/phrases.ts`](../src/phrases.ts) | `PhrasePack`, the small `en` pack, `sentenceParts`, `toSentence` |
@@ -66,18 +66,18 @@ Rules for the direction:
 
 The main entry makes no network request. Only `src/rpc.ts` does. `src/index.ts` does not export it.
 
-Planned modules exist as scaffold files. They have draft types and open questions, and no behavior. Nothing imports them, `dist/` does not have them, and no draft type is public. The drafts can change.
+These modules hold one part of the result each. `src/read.ts` puts the parts together:
 
-| Planned file | Draft model | Task |
+| File | Model | Purpose |
 |---|---|---|
-| [`src/operations/`](../src/operations) | `ExplainedOperation`: payment, new account, trustline, settings, merge. One file for each operation | CORE-15, CORE-16 |
-| [`src/conditions.ts`](../src/conditions.ts) | `TransactionConditions`: fee, memo, time limits, ledger limits, sequence rules, extra signers | CORE-14 |
-| [`src/signers.ts`](../src/signers.ts) | `SignerKeyView`: the four types of signer key | CORE-14, CORE-16 |
-| [`src/delegates.ts`](../src/delegates.ts) | `DelegateView`: a tree of delegate accounts | CORE-17 |
-| [`src/gaps.ts`](../src/gaps.ts) | `LabelGaps`: the four counts of what labels do not show | CORE-4, CORE-5 |
-| [`src/sources.ts`](../src/sources.ts) | `SourceAnswer`, `SourceFailure`: "nothing found" and "failed" are different | CORE-6 |
+| [`src/operations/`](../src/operations) | `ExplainedOperation` | Payment, new account, trustline, settings and merge. One file for each operation |
+| [`src/conditions.ts`](../src/conditions.ts) | `TransactionConditions` | Fee, memo, time limits, ledger limits, sequence rules and extra signers |
+| [`src/signers.ts`](../src/signers.ts) | `SignerKeyView` | The four types of signer key |
+| [`src/delegates.ts`](../src/delegates.ts) | `DelegateView` | A tree of delegate accounts |
+| [`src/gaps.ts`](../src/gaps.ts) | `LabelGaps` | The four counts of what labels do not show |
+| [`src/sources.ts`](../src/sources.ts) | `SourceAnswer` | "Nothing found" and "failed" are different |
 
-The other repos have scaffold files too. See "Planned" in `docs/project_structure.md` of each repo.
+The other repos have scaffold files for planned work. See "Planned" in `docs/project_structure.md` of each repo.
 
 ### 2.2 `readback-cli`
 
@@ -319,6 +319,9 @@ interface Line {
   value: string;
   unverified?: boolean; // the token contract gave its own name or scale
   unscaled?: boolean;   // the scale is not known, so the amount is a raw integer
+  tokenFailed?: boolean;   // the scale is not known, because the request failed
+  tokenContract?: string;  // the contract ID of the token of an amount
+  extreme?: "zero" | "largest"; // the amount is 0, or the largest number of its type
 }
 
 type InvocationView = {
@@ -327,7 +330,11 @@ type InvocationView = {
   raw: Line[];
   assetLabel?: string; // "XLM" or "CODE:ISSUER", only when the hash is correct
 } & (
-  | { described: true; intent: string; fields: Line[]; omitted: number; unshownItems?: number }
+  | {
+      described: true; intent: string; fields: Line[]; omitted: number;
+      unshownItems?: number; unshownMembers?: number; outsideFields?: number;
+      authAddress?: string; // the address at the `auth` path of the rule
+    }
   | { described: false; reason: ReasonCode; reasonText: string }
 );
 
@@ -339,6 +346,7 @@ interface AuthEntryView {
   authorizer: string | null;
   expirationLedger: number | null;
   addressNotSigned: boolean; // true for the old type of permission
+  delegates?: DelegateView[];
   root: AuthNodeView;
 }
 
@@ -347,27 +355,31 @@ interface OperationView {
   type: string; // the XDR name, for example "payment"
   source: string | null;
   invocation?: InvocationView;
+  explanation?: ExplainedOperation; // for five classic operations
   auth: AuthEntryView[];
   note?: string; // for an operation that Readback does not explain
-  raw?: Line[];  // the contents of that operation
+  raw?: Line[];  // the contents of an operation that is not a contract call
 }
 
-interface TransactionView { source: string; feeSource?: string; operations: OperationView[] }
+interface TransactionView {
+  source: string;
+  feeSource?: string;
+  conditions: TransactionConditions; // src/conditions.ts
+  operations: OperationView[];
+}
 ```
 
 - `omitted` counts the parameters that no field uses, plus the fields that point outside a list.
 - `unshownItems` counts items of a list when a label shows some items of it.
-- No count exists for the other members of a struct or a tuple when a label shows one member.
-- `TransactionView` does not have the fee, the memo, the sequence number or the time limits.
-- `AuthEntryView` does not have the delegate accounts of the type `address_with_delegates`.
-- `omitted` can thus be more than zero when the call hides nothing: see [E6](#122-edge-cases-we-miss).
+- `unshownMembers` counts the other members of a struct or a tuple when a label shows one member.
+- `outsideFields` is the part of `omitted` for fields that point outside a list. `omitted` minus `outsideFields` is the number of parameters with no label.
 
 ### 4.6 Web result
 
 Source: [`lib/reader.ts`](https://github.com/stellar-readback/readback-web/blob/main/lib/reader.ts) and [`lib/input.ts`](https://github.com/stellar-readback/readback-web/blob/main/lib/input.ts).
 
 ```ts
-type InputKind = "transaction" | "auth_preimage" | "hash" | "secret" | "empty" | "unknown";
+type InputKind = "transaction" | "auth_preimage" | "hash" | "secret" | "empty" | "too_long" | "unknown";
 
 type Problem =
   | Exclude<InputKind, "transaction" | "auth_preimage">
@@ -435,9 +447,9 @@ If all steps pass, the view has `described: true`. If not, core makes a raw view
 | Pasted text | Untrusted and possibly secret | Decoded on the computer of the person. Error messages for a transaction do not repeat it |
 | Label file | A statement by its author | Strict parser, check against the interface, ASCII only, raw call always available |
 | Contract interface | Data from the contract | Used only to check paths and to name raw values |
-| Token name and scale | Untrusted | The field is marked `unverified`, but the sentence has no mark. Two different scales stop the explanation. ASCII only, cut at 32 characters |
+| Token name and scale | Untrusted | The field and the sentence have a mark. Two different scales stop the explanation. ASCII only, cut at 32 characters |
 | Stellar asset name | A claim | Must hash to the contract ID |
-| RPC server | The source of ledger data | **Not proven.** Core does not check that the returned Wasm has the requested hash. A false server can give a false contract state |
+| RPC server | The source of ledger data | **Not proven.** Core checks that the returned Wasm has the requested hash. A false server can give a false contract state |
 | Phrase pack | Data from the caller | A value cannot add a placeholder. The CLI prints it through `clean()` |
 
 What goes to the RPC server:
@@ -562,47 +574,47 @@ In the evidence, `core/`, `cli/`, `labels/` and `web/` are the four repos. Each 
 
 | ID | Severity | What breaks | Evidence | Proposed action |
 |---|---|---|---|---|
-| B1 | High | **One failed contract request removes the full result.** The CLI stops with exit code 2 and prints no call. The web app gives the problem `network`. The raw values were in the pasted text, so they need no network | Confirmed. `cli/src/show.ts`, `web/lib/reader.ts` | Always show the raw call. Show the network error beside it |
-| B2 | High | **Some errors look like facts.** If the token request fails, the amount is a raw number, the exit code is 0 and there is no error. If the label source fails, the reason is `no_descriptor` | Confirmed. `core/src/read.ts` (`token`, `document`) | Add a reason or a mark for "the source failed". Show it in both apps |
+| B1 | Solved | **One failed contract request removes the full result.** The CLI stops with exit code 2 and prints no call. The web app gives the problem `network`. The raw values were in the pasted text, so they need no network | Confirmed. `cli/src/show.ts`, `web/lib/reader.ts` | Done. Both apps show the raw call and the network error together. The CLI still ends with exit code 2 |
+| B2 | Solved | **Some errors look like facts.** If the token request fails, the amount is a raw number, the exit code is 0 and there is no error. If the label source fails, the reason is `no_descriptor` | Confirmed. `core/src/read.ts` (`token`, `document`) | Done. The reason `descriptor_source_failed` and the mark `tokenFailed` name the failure (`core/src/sources.ts`). Also when only the request for the scale fails |
 | B3 | High, for a release | **The CLI does not start when it comes from its npm package.** The package keeps `file:../readback-core`, so Node.js cannot find `stellar-readback` | Confirmed with `npm pack` and a clean install. `cli/package.json` | Publish core first. Then use a version number, and test the packed file in CI |
 | B16 | Solved | **The CLI could repeat a secret key.** An error message repeated the text of an incorrect argument. A CI log can keep it | Tests with made-up keys in each place: `cli/tests/unit/secrets.test.ts` | Done. The CLI looks for a key in all arguments before it does anything (`cli/src/secrets.ts`). A message repeats a path only if it cannot be a secret (`cli/src/paths.ts`). A key inside a label file is [CLI-26](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
-| B4 | Medium | **An old transaction loses its explanation too often.** Core compares the ledger of the full contract entry. A contract that only writes its own stored data also counts as "changed". The text then says that the contract changed | Confirmed with a fake server. The number of real contracts with this problem is not tested. `core/src/rpc.ts` (`changedSince`) | Change the text to "the data of this contract changed, and the code may have changed too" |
-| B5 | Medium | **A server for the wrong network gives no error.** With `--rpc-url` for testnet and the default network, a correct asset gives `asset_mismatch`. The reader can think that the asset is false. A label file is used with no caution | Confirmed. `cli/src/network.ts`. No code calls `getNetwork` | Call `getNetwork` one time for each `--rpc-url`, and stop if the passphrase is different |
+| B4 | Solved | **An old transaction loses its explanation too often.** Core compares the ledger of the full contract entry. A contract that only writes its own stored data also counts as "changed". The text then says that the contract changed | Confirmed with a fake server. The number of real contracts with this problem is not tested. `core/src/rpc.ts` (`changedSince`) | Done. The text says that the data changed, and that the code may have changed too. The rule is as strict as before, because core cannot see which part changed |
+| B5 | Solved | **A server for the wrong network gives no error.** With `--rpc-url` for testnet and the default network, a correct asset gives `asset_mismatch`. The reader can think that the asset is false. A label file is used with no caution | Confirmed. `cli/src/network.ts`. No code calls `getNetwork` | Done. The CLI calls `fetchNetworkPassphrase` for each `--rpc-url`, and stops if the network is different |
 | B6 | Medium | **An upgrade removes the explanation.** A label file fits one Wasm hash. The web app also needs a new build to get a new file | Read in code. `core/src/read.ts`, `web/lib/labels.ts` | Run `npm run check -- --online` on a schedule. It already warns about an upgrade |
-| B7 | Medium | **Core does not check the code that the server gives.** The Wasm can have a different hash than the requested hash. The check would find a broken server. It would not stop a false server, which can also give a false hash for the contract | Confirmed. `core/src/rpc.ts` (`fetchWasm`) | Compare the hash. Continue to say that the server is a source of facts |
+| B7 | Solved | **Core does not check the code that the server gives.** The Wasm can have a different hash than the requested hash. The check would find a broken server. It would not stop a false server, which can also give a false hash for the contract | Confirmed. `core/src/rpc.ts` (`fetchWasm`) | Done. `fetchWasm` compares the hash. The server is still a source of facts: it can also give a false hash for the contract |
 | B8 | Medium | **Many requests, one after the other.** A permission with 200 different contracts made 202 requests. Each one can wait 15 seconds. There is no retry, no limit and no cancel button. One refused request then gives B1 | Requests: confirmed. Limits of real servers: not tested. `core/src/read.ts`, `core/src/rpc.ts` | Ask for many ledger keys in one `getLedgerEntries` request. Set a maximum number of contracts |
 | B9 | Medium | **One change in core can break three repos.** The CI of cli, labels and web uses the newest `main` of core. Tests in cli and web also import `core/tests/helpers`. The CI of core does not see the damage | Read in code. `.github/workflows/ci.yml` in each repo | Run the sibling tests in the CI of core, or use a fixed commit |
 | B10 | Medium | **The draft standard changes.** Core follows one commit. A change can touch the parser, 14 label files, the schemas, the editor and the views | Read in code. `SEP_COMMIT` in `core/src/types.ts` | Do not promise a stable format before the standard is final. Use the public test cases to find each difference |
 | B11 | Low | **The label copy in the web app can become old.** The test for this is skipped in CI. The two files are the same now | Confirmed with a new bundle. `web/tests/integration/labels.test.ts` | Make the bundle in the web CI |
-| B12 | Low | **A new network protocol can make a good transaction unreadable.** The SDK decodes the text. An unknown form probably gives `bad_xdr`, which says that the text is not complete | Not tested. `core/src/read.ts` (`decode`) | Change the text: "or this version of Readback is too old" |
+| B12 | Solved | **A new network protocol can make a good transaction unreadable.** The SDK decodes the text. An unknown form probably gives `bad_xdr`, which says that the text is not complete | Not tested. `core/src/read.ts` (`decode`) | Done. The message says that a part can be missing, or that this version is too old |
 | B13 | Low | **The SDK fixes `axios` at exactly 1.20.0.** Core does not use it for requests, but each user installs it. We cannot update it alone | Read in code. `package-lock.json` | Update the SDK when there is a security notice |
-| B14 | Low | **A phrase pack with no title stops the CLI** in the middle of the output, with "Unexpected error" | Confirmed. `cli/src/show.ts` (`readPack`) | Check the form of each intent |
-| B15 | Low | **A very long text can stop the page for some seconds.** One million letters "S" took 4.3 seconds in the secret check. 5 MB of normal base64 took 0.05 seconds | Confirmed. `web/lib/input.ts` | Refuse text that is longer than a transaction can be |
+| B14 | Solved | **A phrase pack with no title stops the CLI** in the middle of the output, with "Unexpected error" | Confirmed. `cli/src/show.ts` (`readPack`) | Done. The CLI checks the form of the pack (`cli/src/phrase-pack.ts`) |
+| B15 | Solved | **A very long text can stop the page for some seconds.** One million letters "S" took 4.3 seconds in the secret check. 5 MB of normal base64 took 0.05 seconds | Confirmed. `web/lib/input.ts` | Done. The page refuses a text that is too long before it looks for a secret |
 
 ### 12.2 Edge cases we miss
 
 | ID | Severity | Case | Evidence | Proposed action |
 |---|---|---|---|---|
-| E1 | High | **Fee, memo and time limits.** Two transactions that differ only in one of these give the same result. This includes the fee of a fee-bump transaction, where the fee is the only thing that the payer decides | Confirmed. `core/src/read.ts` (`readTransaction`) | Add them to `TransactionView` and show them |
-| E2 | High | **A hidden member of a struct or a tuple.** If a label shows the amount and not the receiver, `omitted` is 0 and `unshownItems` is not set. The web page then says that it found a label for each value | Confirmed. `core/src/values.ts` (`unshownItems`), `web/lib/present.ts` | Count each member that no path reaches |
-| E3 | High | **The sentence does not say whose money it is.** "Swap 100 XLM for at least 24 USDC" is the same when the account in the call is not the account of the transaction. The same is true for the sender of a transfer. The fields show the account, but there is no caution | Confirmed. `labels/phrases/en.json`, `web/lib/present.ts` | Add a caution when the payer or the receiver is a different account than the source |
-| E4 | High | **An unverified token looks normal in the sentence.** The mark is only below it. The name can have words and spaces, so a token can add words to the sentence. The contract ID of the token is only in the raw call | Confirmed. `core/src/phrases.ts`, `core/src/read.ts` (`amount`) | Put the mark and the short contract ID in the sentence. Permit no spaces in an unverified name |
-| E5 | High | **The same code in a different contract.** The standard connects a label file to the code. Another contract with the same code gets the same labels, but its settings and its owner can be different | Confirmed. `core/src/read.ts` (`ruleFor`) | Partly solved. In the main call, the web page names the project only for a contract in the review file, and gives a caution for each other contract (`web/lib/label-source.ts`). The permission list ([WEB-7](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results)), the label editor ([WEB-29](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results)) and the CLI ([CLI-10](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results)) do not say it yet |
-| E6 | Medium | **A false count.** A label file for a lending pool has fields for 8 actions. For a call with 1 action, `omitted` is 14, and the web page says "14 values have no label". All values had a label. False cautions teach people to ignore cautions | Confirmed. `core/src/read.ts` (`describe`). The standard demands this count | Keep `omitted`. Add a second number for fields that point outside a list, and do not call them values |
-| E7 | Medium | **"Add trustline" does not name the asset.** The sentence is "Let … hold this asset". On the web page, the asset is only in the closed raw call | Confirmed. `web/components/Call.tsx` (`Strip`) | Show `assetLabel` in the sentence and the fields |
-| E8 | Medium | **No network name in the web result.** If the person changes the network, the old result stays on the page | Confirmed. `web/components/Checker.tsx`, `web/components/Result.tsx` | Show the network in the result. Clear the result after a change |
-| E9 | Medium | **Extreme values have no caution.** Examples: a minimum of 0 in a swap, the largest possible allowance as a number of 39 digits, a time limit in 1970, an end date as a ledger number | Confirmed. `core/src/formats.ts`, `web/lib/present.ts` | Show facts, not advice: "no minimum", "no practical limit", "in the past" |
-| E10 | Medium | **Different actions have one title.** 16 of 24 intents have no sentence. To borrow and to supply both give "Use a lending pool" | Read in code. `labels/phrases/en.json` | Add sentences where one template is correct for each call. If not, put the first field beside the title |
-| E11 | Medium | **"Draft" is missing for some calls.** The web page shows it for the main call, but not in the permission list. The CLI never shows it | Web: confirmed. CLI: read in code. `web/components/Call.tsx` (`Node`), `cli/src/show.ts` | Show it for each described call. Let the CLI read the review files |
-| E12 | Medium | **Delegate accounts are not in the result.** Core reads the main account of `address_with_delegates` and drops the list of delegates | Confirmed. `core/src/read.ts` (`entry`) | Add the list to `AuthEntryView` |
-| E13 | Medium | **Known names are only 6.** The caution for "same name, different issuer" works only for the codes in `tokens.json` | Read in code. `web/lib/labels.ts` (`sameCode`) | Show the issuer in the sentence if it is not in the list |
-| E14 | Medium | **Two fields with the same label.** The check accepts them. The sentence uses the first one | Confirmed. `core/src/phrases.ts` (`sentenceParts`) | Refuse equal labels in the check of `readback-labels` |
+| E1 | Solved | **Fee, memo and time limits.** Two transactions that differ only in one of these give the same result. This includes the fee of a fee-bump transaction, where the fee is the only thing that the payer decides | Confirmed. `core/src/read.ts` (`readTransaction`) | Done. `TransactionView.conditions` has them (`core/src/conditions.ts`), and both apps show them |
+| E2 | Solved | **A hidden member of a struct or a tuple.** If a label shows the amount and not the receiver, `omitted` is 0 and `unshownItems` is not set. The web page then says that it found a label for each value | Confirmed. `core/src/values.ts` (`unshownItems`), `web/lib/present.ts` | Done. `unshownMembers` counts them (`core/src/gaps.ts`), and both apps give a caution |
+| E3 | Partly solved | **The sentence does not say whose money it is.** "Swap 100 XLM for at least 24 USDC" is the same when the account in the call is not the account of the transaction. The same is true for the sender of a transfer. The fields show the account, but there is no caution | Confirmed. `labels/phrases/en.json`, `web/lib/present.ts` | Partly solved. `authAddress` gives the payer, and both apps give a caution when it is not the source. There is no caution about the receiver, because no label says which field is the receiver |
+| E4 | Solved | **An unverified token looks normal in the sentence.** The mark is only below it. The name can have words and spaces, so a token can add words to the sentence. The contract ID of the token is only in the raw call | Confirmed. `core/src/phrases.ts`, `core/src/read.ts` (`amount`) | Done. The sentence has the mark and the short contract ID. The full ID is in `tokenContract`. A name can still have spaces, because the standard permits them |
+| E5 | Solved | **The same code in a different contract.** The standard connects a label file to the code. Another contract with the same code gets the same labels, but its settings and its owner can be different | Confirmed. `core/src/read.ts` (`ruleFor`) | Done. The web page and the CLI name the project only for a contract in the review file, and give a caution for each other contract |
+| E6 | Solved | **A false count.** A label file for a lending pool has fields for 8 actions. For a call with 1 action, `omitted` is 14, and the web page says "14 values have no label". All values had a label. False cautions teach people to ignore cautions | Confirmed. `core/src/read.ts` (`describe`). The standard demands this count | Done. `outsideFields` gives the number of these fields, and the apps do not count them as values |
+| E7 | Solved | **"Add trustline" does not name the asset.** The sentence is "Let … hold this asset". On the web page, the asset is only in the closed raw call | Confirmed. `web/components/Call.tsx` (`Strip`) | Done. The sentence and the fields name the asset |
+| E8 | Solved | **No network name in the web result.** If the person changes the network, the old result stays on the page | Confirmed. `web/components/Checker.tsx`, `web/components/Result.tsx` | Done. The result shows the network, and a change of the network removes the result |
+| E9 | Partly solved | **Extreme values have no caution.** Examples: a minimum of 0 in a swap, the largest possible allowance as a number of 39 digits, a time limit in 1970, an end date as a ledger number | Confirmed. `core/src/formats.ts`, `web/lib/present.ts` | Partly solved. `Line.extreme` says that an amount is 0 or the largest number. Both apps say so, and also when a time is in the past. An end ledger has no fact yet ([WEB-23](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers)) |
+| E10 | Solved | **Different actions have one title.** 16 of 24 intents have no sentence. To borrow and to supply both give "Use a lending pool" | Read in code. `labels/phrases/en.json` | Done. Each of the 16 intents has a sentence in three languages. No person has reviewed the sentences |
+| E11 | Solved | **"Draft" is missing for some calls.** The web page shows it for the main call, but not in the permission list. The CLI never shows it | Web: confirmed. CLI: read in code. `web/components/Call.tsx` (`Node`), `cli/src/show.ts` | Done. Each described call shows it, also in the permission list and in the CLI |
+| E12 | Solved | **Delegate accounts are not in the result.** Core reads the main account of `address_with_delegates` and drops the list of delegates | Confirmed. `core/src/read.ts` (`entry`) | Done. `AuthEntryView.delegates` has the tree, and both apps show it |
+| E13 | Solved | **Known names are only 6.** The caution for "same name, different issuer" works only for the codes in `tokens.json` | Read in code. `web/lib/labels.ts` (`sameCode`) | Done. If the issuer is not in the list, the sentence shows it in a short form |
+| E14 | Solved | **Two fields with the same label.** The check accepts them. The sentence uses the first one | Confirmed. `core/src/phrases.ts` (`sentenceParts`) | Done. `npm run check` of labels refuses equal labels in one function |
 | E15 | Low | **Types that a label cannot reach:** an optional amount, a 256-bit amount, a value in a map, and a value in an enum with data | Confirmed. `core/src/spec.ts`, `core/src/descriptor.ts` | Report this to the authors of the standard |
 | E16 | Low | **`transfer_from` of a Stellar asset** is always raw, because the standard has four built-in rules | Confirmed. `core/src/sac.ts` | Report this to the authors of the standard |
 | E17 | Low | **The CLI takes the transaction only as an argument.** It stays in the history of the terminal. A large transaction can be too long for one argument | Not tested. `cli/src/main.ts` | Read from standard input too |
 | E18 | Low | **The contract changes after the reading.** RPC gives the current state. Also, for a change in the same ledger as an old transaction, the order is not known | Read in code. `core/src/rpc.ts` | Keep as a known limit |
 | E19 | Low | **A contract whose data is archived.** It possibly gives `contract_unresolved`, which sounds like "it does not exist" | Not tested. `core/src/rpc.ts` | Test it, then correct the text |
-| E20 | Low | **The old V0 form has no test.** It gives the same view as V1 | Confirmed. `core/src/read.ts` | Add a test |
+| E20 | Solved | **The old V0 form has no test.** It gives the same view as V1 | Confirmed. `core/src/read.ts` | Done. A test reads a V0 transaction |
 
 We also tried these cases, and the code was correct:
 

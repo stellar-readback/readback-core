@@ -111,6 +111,8 @@ export interface Line {
   tokenFailed?: boolean;
   /** The contract ID of the token for an amount field. */
   tokenContract?: string;
+  /** Only for an amount: it is 0, or the largest number of its type. An application can say so beside the value. */
+  extreme?: "zero" | "largest";
 }
 
 export type InvocationView = {

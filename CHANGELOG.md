@@ -11,3 +11,6 @@
 - Distinguishes failed label/token sources (`descriptor_source_failed`, `Line.tokenFailed`) from missing data.
 - Includes `Line.tokenContract`, inline unverified token marks in sentences, `InvocationView.authAddress`, and clarified `state_changed_since` text.
 - A resolver for Stellar RPC servers with Wasm hash verification in `fetchWasm` and `fetchNetworkPassphrase`.
+- An amount that is 0 or the largest number has `extreme` in its `Line`.
+- If only the request for the scale of a token fails, `tokenFailed` is set.
+- The message for a text that cannot be decoded says that a part can be missing, or that this version is too old.

@@ -17,7 +17,7 @@ import {
   type InvocationView, type Line, type OperationView, ReadbackError, type ReadContext, type ReasonCode,
   type TokenMetadata, type TransactionView,
 } from "./types.ts";
-import { follow, hasForm, integerOf, plainAddress, rawValue } from "./values.ts";
+import { extremeOf, follow, hasForm, integerOf, plainAddress, rawValue } from "./values.ts";
 
 interface Call {
   contract: string;
@@ -179,7 +179,7 @@ class Reader {
     if (integer === null) throw new NotDescribed("argument_mismatch");
     switch (field.format) {
       case "amount":
-        return this.amount(label, integer, tokenId, contract);
+        return { ...await this.amount(label, integer, tokenId, contract), ...(value === null ? {} : extremeOf(value)) };
       case "percent":
         return { label, value: formatPercent(integer, field.decimals) };
       case "duration":
@@ -380,7 +380,7 @@ function decode<T>(text: string, what: string, read: (clean: string) => T): T {
     return read(clean);
   } catch (cause) {
     // The message does not repeat the input, because the input can be private.
-    throw new ReadbackError("bad_xdr", `This text is not a complete ${what} in base64 XDR form.`, { cause });
+    throw new ReadbackError("bad_xdr", `This text is not a complete ${what} in base64 XDR form. A part can be missing, or this version of Readback is too old for it.`, { cause });
   }
 }
 

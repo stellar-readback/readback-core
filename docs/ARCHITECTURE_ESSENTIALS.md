@@ -69,13 +69,13 @@ Every contribution updates `ROADMAP.md` of its repo in the same pull request.
 
 ## Known weak points, do not make them worse ([detail](ARCHITECTURE.md#12-hard-questions))
 
-- Do not write "all values have a label": a hidden struct member has no count (E2)
-- `omitted` can count list positions that the call does not have (E6)
-- Do not hide the raw call after a network error. The apps do this now (B1)
-- A failed token or label request must not look like a fact (B2)
-- The sentence does not mark an unverified token or a different payer. The fields and cautions must stay (E3, E4)
-- Labels are for a Wasm hash. Name the project only for a contract in the review: `labelSource()` in web. The permission list and the CLI have no caution yet (E5)
-- Fee, memo and time limits are not in `TransactionView`. Do not say that the result is complete (E1)
+- `omitted` also counts list positions that the call does not have. Subtract `outsideFields` before you show it (E6)
+- Always show the raw call, also after a network error (B1)
+- A failed token or label request must not look like a fact: use `tokenFailed` and `descriptor_source_failed` (B2)
+- No caution exists for the receiver of money. The fields must stay (E3)
+- Labels are for a Wasm hash. Name the project only for a contract in the review: `labelSource()` in web, `findLabelSource()` in cli (E5)
+- The end ledger of a permission to spend has no fact yet (E9)
+- cli and web have two copies of the rules for secrets. `secretCases` in the core tests checks both
 - A change in core can break cli, labels and web. Run their tests too (B9)
 - Do not connect `curatedTokens` to `tokens.json`: Stellar assets do not need it (O2)
 

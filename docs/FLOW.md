@@ -65,8 +65,8 @@ flowchart TB
   resolve -->|a contract request fails| neterr["Show the network problem<br/>and no call"]
 ```
 
-- "Contract request fails" removes the full result. This is a known problem (B1 in [ARCHITECTURE.md](ARCHITECTURE.md#12-hard-questions)).
-- A failed token request gives a raw amount with no error message (B2).
+- "Contract request fails" does not remove the result. Both apps show the raw call and the network error (B1 in [ARCHITECTURE.md](ARCHITECTURE.md#12-hard-questions)).
+- A failed token request gives a raw amount, and a text says that the request failed (B2).
 - The three examples use recorded data in `data/examples.json`. They make no RPC request.
 
 The requests for one transaction with one contract call:
@@ -117,7 +117,7 @@ flowchart LR
 | State | Where | How long |
 |---|---|---|
 | Pasted text | React state `text` in `components/Checker.tsx` | Until the person edits or clears it, opens an example or leaves the page. It stays after a submit |
-| Result | React state `outcome` in `Checker.tsx` | Until the text changes, a new reading starts or the person leaves the page. A change of the network does not remove it (E8) |
+| Result | React state `outcome` in `Checker.tsx` | Until the text changes, a new reading starts or the person leaves the page. A change of the network removes it (E8) |
 | Selected example, busy mark, focus mark | React state `example`, `busy`, `fromUser` in `Checker.tsx` | Until the person leaves the page |
 | Number of the newest request | React ref `turn` in `Checker.tsx` | Until the person leaves the page. An old answer cannot replace a newer one |
 | Label file that the person edits | React state `work` in `components/Editor.tsx` | Until the person opens another contract or leaves the page. There is no saved draft |
@@ -225,4 +225,4 @@ flowchart TB
 - A permission for a different network throws `wrong_network`. A full transaction does not name its network, so core cannot check it.
 - A node that creates a contract is always raw.
 - Each node gets its own decision. An explained root can have a raw node below it, and the reverse is possible except for the old type.
-- The list of delegates is not in the result (E12).
+- The result has the tree of delegates (E12).

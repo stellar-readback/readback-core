@@ -1,4 +1,5 @@
 // PRD S10 (CORE-6): distinguish failed data sources from empty data sources
+import * as xdr from "@stellar/stellar-sdk/xdr";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { en, readInvocation } from "../../src/index.ts";
 import { createRpcResolver } from "../../src/rpc.ts";
@@ -77,6 +78,22 @@ describe("a source that failed (CORE-6)", () => {
       descriptors: { find: async (h) => (h === hash ? descriptor : null) },
     }));
     expect(failView.fields[0]).toMatchObject({ value: "250000000 (raw units)", unscaled: true, tokenFailed: true });
+
+    // Only the request for the scale fails. The symbol is known, but the raw number still comes from a failure.
+    const failScale: typeof globalThis.fetch = async (_input, init) => {
+      const body = JSON.parse(String(init?.body ?? "{}")) as { id: unknown; method: string; params: Params };
+      if (body.method === "simulateTransaction") {
+        const asked = JSON.stringify(xdr.TransactionEnvelope.fromXdr((body.params as unknown as { transaction: string }).transaction, "base64").toJson());
+        if (asked.includes("decimals")) throw new Error("network reset");
+      }
+      return Response.json(ledger.reply(body));
+    };
+    const scaleView = described(await readInvocation(TRANSFER_CALL, {
+      networkPassphrase: PUBLIC,
+      resolver: createRpcResolver({ rpcUrl: RPC_URL, networkPassphrase: PUBLIC, fetch: failScale }),
+      descriptors: { find: async (h) => (h === hash ? descriptor : null) },
+    }));
+    expect(scaleView.fields[0]).toMatchObject({ unscaled: true, tokenFailed: true });
 
     // Case 2: simulateTransaction succeeds with a simulation error (contract has no decimals/symbol) -> tokenFailed is NOT set
     const okFetch: typeof globalThis.fetch = async (_input, init) => {

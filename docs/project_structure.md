@@ -90,7 +90,7 @@ Do not edit these by hand.
 | A value that many tests need | `tests/helpers/` |
 | A document about all repos | `docs/` |
 
-The working code in `src/` has no subfolders. `src/operations/` is a scaffold. Terminal output, label files and page text belong in the sibling repos.
+`src/operations/` has one file for each classic operation. The other code in `src/` has no subfolders. Terminal output, label files and page text belong in the sibling repos.
 
 ## Planned
 
