@@ -1,0 +1,100 @@
+# readback-core
+
+When you sign a transaction, you agree to everything in it. Most wallets show a contract call as a list of codes, so you cannot see what you agree to.
+
+Readback reads the call and says it back in plain words:
+
+> Swap 100 XLM for at least 24 USDC
+
+If it is not sure, it does not guess. It shows the full call and tells you why there is no explanation.
+
+This repo is the library. If you want to read a transaction now, use `readback-web`.
+
+## How it works
+
+1. A developer writes a **label file** for a contract. It gives a plain name to each value.
+2. Readback finds the contract on the network and compares the label file with the interface of the contract.
+3. If each check is correct, Readback shows the labels. If one check fails, Readback shows the raw call and a reason.
+
+A label is a statement by its author. It does not show that a contract is honest.
+
+## Use it
+
+The package is not on npm yet. Use it from a folder beside your project (`"stellar-readback": "file:../readback-core"`).
+
+```ts
+import { en, readTransaction, toSentence } from "stellar-readback";
+import { createRpcResolver } from "stellar-readback/rpc";
+
+const networkPassphrase = "Public Global Stellar Network ; September 2015";
+const view = await readTransaction(envelopeXdr, {
+  networkPassphrase,
+  resolver: createRpcResolver({ rpcUrl: "https://mainnet.sorobanrpc.com", networkPassphrase }),
+  // Return the JSON text of the label file for this Wasm hash, or null.
+  descriptors: { find: async (wasmHash) => labels.get(wasmHash) ?? null },
+});
+
+for (const { invocation } of view.operations) {
+  if (invocation) console.log(toSentence(invocation, en));
+}
+```
+
+| Function | What it does |
+|---|---|
+| `readTransaction(xdr, context)` | Reads a transaction and its permissions |
+| `readAuthPreimage(xdr, context)` | Reads one permission that a wallet must sign |
+| `readInvocation(call, context)` | Reads one contract call |
+| `parseDescriptor(text)` | Reads a label file and checks its format |
+| `validateDescriptor(document, spec)` | Compares a label file with a contract interface |
+| `toSentence(view, phrases)` | Makes one sentence |
+
+`stellar-readback/rpc` reads contracts from a Stellar RPC server. It sends contract IDs, ledger keys and transaction hashes. It never sends the transaction itself.
+
+## What to show to a person
+
+- Always make the raw call available (`raw`), also when there is an explanation.
+- `unverified` means that the token contract gave its own name and scale. Any contract can use any name.
+- `omitted` counts the parameters with no label. `unshownItems` counts the list items with no label. Tell the reader about them.
+- `addressNotSigned` means that a permission has the old form, in which the signature does not cover the address.
+
+## Limits
+
+- Readback explains contract calls. It does not explain classic operations such as payments. It shows their contents and says so.
+- An RPC server gives only the current state of a contract. For a transaction that already ran, Readback shows the raw call if the contract changed in a later ledger. If it changed in the same ledger, the order is not known, and Readback uses the current state.
+- The data that a wallet signs is the same for "address V2" and for "address with delegates" permissions. `readAuthPreimage` gives `address_v2` for both.
+- A transaction with thousands of levels of nested values can be refused.
+
+## Status
+
+This is version 0.1.0. It follows a **draft** standard, the Stellar proposal "Contract Display Descriptors", at commit `19e64bc5f3f48b5ee204181e1745c24640f58653`. The draft can change. Nobody outside the project has audited this code.
+
+All 23 public test cases of the proposal agree with this library. They are in `tests/fixtures`, with their MIT license.
+
+## For developers
+
+You need Node 22.12 or later. This repo uses no sibling repo.
+
+```sh
+npm ci
+npm run build
+```
+
+| Command | What it does |
+|---|---|
+| `npm run build` | Makes `dist/` |
+| `npm run typecheck` | Checks the types |
+| `npm run lint` | Checks the code style |
+| `npm test` | Runs the unit and integration tests |
+
+## The four repos
+
+| Repo | What it is |
+|---|---|
+| `readback-core` | The library that reads a call and explains it |
+| `readback-cli` | The command line tool to write, check and use label files |
+| `readback-labels` | The label files, with the evidence for each one |
+| `readback-web` | The web page for everybody |
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE). The public test cases in `tests/fixtures/public-cases` have an MIT license. See [NOTICE](NOTICE).

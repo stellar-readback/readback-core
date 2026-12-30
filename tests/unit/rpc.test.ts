@@ -1,0 +1,153 @@
+// SEP 4.1, SPEC section 2 (rules 6 and 7) and section 4 (createRpcResolver)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readInvocation } from "../../src/index.ts";
+import { createRpcResolver } from "../../src/rpc.ts";
+import { sendToken } from "../helpers/app.ts";
+import { addr, ALICE, APP, APP_HASH, BOB, contract, fnSpec, i128, type Json, PUBLIC, TOKEN, USDC, USDC_ISSUER, USDC_SAC, val, XLM_SAC } from "../helpers/build.ts";
+import { expectRaw } from "../helpers/expect.ts";
+import { FakeRpc, RPC_URL, wasmWithSpec } from "../helpers/fake-rpc.ts";
+
+const WASM = wasmWithSpec([fnSpec("hello", [["to", "address"]])]);
+const OWNER = contract(60);
+let rpc: FakeRpc;
+
+beforeEach(() => { rpc = new FakeRpc().install(); });
+afterEach(() => { vi.unstubAllGlobals(); });
+
+const resolver = (more: Partial<Parameters<typeof createRpcResolver>[0]> = {}) =>
+  createRpcResolver({ rpcUrl: RPC_URL, networkPassphrase: PUBLIC, ...more });
+
+describe("a contract with its own Wasm", () => {
+  it("gives the hash and the interface", async () => {
+    const hash = rpc.code(WASM);
+    const info = await resolver().contract(rpc.instance(APP, { wasm: hash }) && APP);
+    expect(info).toMatchObject({ kind: "wasm", wasmHash: hash });
+    if (info.kind !== "wasm") throw new Error("not wasm");
+    expect(info.spec?.map((entry) => entry.toXdr("hex"))).toEqual([fnSpec("hello", [["to", "address"]]).toXdr("hex")]);
+  });
+
+  it("a Wasm with no interface gives null", async () => {
+    rpc.instance(APP, { wasm: rpc.code(wasmWithSpec([], 0)) });
+    expect(await resolver().contract(APP)).toMatchObject({ kind: "wasm", spec: null });
+  });
+
+  it("a Wasm with a damaged interface gives null", async () => {
+    const damaged = wasmWithSpec([fnSpec("hello", [["to", "address"]])]);
+    damaged[damaged.length - 1] = 0xff;
+    rpc.instance(APP, { wasm: rpc.code(damaged) });
+    expect(await resolver().contract(APP)).toMatchObject({ kind: "wasm", spec: null });
+  });
+
+  it("no instance is contract_unresolved", async () => {
+    expect(await resolver().contract(APP)).toEqual({ kind: "unresolved", reason: "contract_unresolved" });
+  });
+
+  it("downloads one Wasm one time for two contracts", async () => {
+    const hash = rpc.code(WASM);
+    rpc.instance(APP, { wasm: hash }).instance(TOKEN, { wasm: hash });
+    const one = resolver();
+    await one.contract(APP);
+    const before = rpc.requests.length;
+    expect(await one.contract(TOKEN)).toMatchObject({ kind: "wasm", wasmHash: hash });
+    expect(rpc.requests.length - before).toBe(1); // the instance only
+  });
+});
+
+describe("a Stellar Asset Contract", () => {
+  const metadata = (name: string): Json => [{ key: { symbol: "METADATA" }, val: { map: [
+    { key: { symbol: "decimal" }, val: { u32: 7 } }, { key: { symbol: "name" }, val: { string: name } },
+    { key: { symbol: "symbol" }, val: { string: name.split(":")[0] ?? "" } },
+  ] } }];
+
+  it("gives the asset", async () => {
+    rpc.instance(XLM_SAC, "stellar_asset", 100, metadata("native"));
+    rpc.instance(USDC_SAC, "stellar_asset", 100, metadata(`USDC:${USDC_ISSUER}`));
+    expect(await resolver().contract(XLM_SAC)).toEqual({ kind: "stellar_asset", asset: "native" });
+    expect(await resolver().contract(USDC_SAC)).toEqual({ kind: "stellar_asset", asset: USDC });
+  });
+});
+
+describe("an external executable (CAP-85)", () => {
+  const reference = { external_ref: { executable_owner: OWNER, tag: "v1" } };
+
+  it("follows the tag to the Wasm hash", async () => {
+    const hash = rpc.code(WASM);
+    rpc.instance(APP, reference).tag(OWNER, "v1", { bytes: hash });
+    expect(await resolver().contract(APP)).toMatchObject({ kind: "wasm", wasmHash: hash });
+  });
+
+  it("no tag entry is contract_unresolved", async () => {
+    rpc.instance(APP, reference);
+    expect(await resolver().contract(APP)).toEqual({ kind: "unresolved", reason: "contract_unresolved" });
+  });
+
+  it.each([["31 bytes", { bytes: "ab".repeat(31) }], ["33 bytes", { bytes: "ab".repeat(33) }], ["text", { string: APP_HASH }]])(
+    "a tag value of %s is contract_unresolved", async (_name, value) => {
+      rpc.instance(APP, reference).tag(OWNER, "v1", value);
+      expect(await resolver().contract(APP)).toEqual({ kind: "unresolved", reason: "contract_unresolved" });
+    },
+  );
+
+  it("a tag that changed after the transaction is state_changed_since", async () => {
+    rpc.instance(APP, reference, 100).tag(OWNER, "v1", { bytes: rpc.code(WASM) }, 501);
+    expect(await resolver({ asOfLedger: 500 }).contract(APP)).toEqual({ kind: "unresolved", reason: "state_changed_since" });
+  });
+});
+
+describe("a transaction that was executed (SPEC rule 2.7)", () => {
+  it.each([[499, "wasm"], [500, "wasm"], [501, "unresolved"]])("instance changed at ledger %d, transaction at 500: %s", async (ledger, kind) => {
+    rpc.instance(APP, { wasm: rpc.code(WASM) }, ledger);
+    const info = await resolver({ asOfLedger: 500 }).contract(APP);
+    expect(info.kind).toBe(kind);
+    if (info.kind === "unresolved") expect(info.reason).toBe("state_changed_since");
+  });
+
+  it("with no ledger, the current state is used", async () => {
+    rpc.instance(APP, { wasm: rpc.code(WASM) }, 999_999);
+    expect((await resolver().contract(APP)).kind).toBe("wasm");
+  });
+});
+
+describe("token metadata", () => {
+  it("from the contract has the source contract", async () => {
+    rpc.instance(TOKEN, { wasm: rpc.code(WASM) });
+    rpc.results["decimals"] = { u32: 6 };
+    rpc.results["symbol"] = { string: "POOL" };
+    expect(await resolver().token(TOKEN)).toEqual([{ decimals: 6, symbol: "POOL", source: "contract" }]);
+  });
+
+  it("a contract with no token functions gives no decimals", async () => {
+    rpc.instance(TOKEN, { wasm: rpc.code(WASM) });
+    for (const item of await resolver().token(TOKEN)) expect(item).toMatchObject({ decimals: null, symbol: null });
+  });
+
+  it("a symbol that is not UTF-8 is refused in a call (SEP 3.1)", async () => {
+    rpc.instance(TOKEN, { wasm: rpc.code(WASM) });
+    rpc.results["decimals"] = { u32: 7 };
+    rpc.results["symbol"] = { string: "US\\xffDC" }; // SEP-51 escape for the byte 0xff
+    const tokens = await resolver().token(TOKEN);
+    expectRaw(await sendToken(tokens), "bad_symbol", ["Send tokens"]);
+  });
+
+  it("a curated token is given with its source", async () => {
+    rpc.instance(TOKEN, { wasm: rpc.code(WASM) });
+    const curatedTokens = [{ contract: TOKEN, symbol: "POOL", decimals: 7 }];
+    expect(await resolver({ curatedTokens }).token(TOKEN)).toContainEqual({ decimals: 7, symbol: "POOL", source: "curated" });
+  });
+});
+
+it("sends only contract IDs and ledger keys (SPEC rule 2.6)", async () => {
+  rpc.instance(TOKEN, { wasm: rpc.code(WASM) });
+  rpc.results["decimals"] = { u32: 7 };
+  rpc.results["symbol"] = { string: "POOL" };
+  const args = [val(addr(ALICE)), val(addr(BOB)), val(i128(987654321))];
+  const context = { networkPassphrase: PUBLIC, resolver: resolver(), descriptors: { find: () => Promise.resolve(null) } };
+  await readInvocation({ contract: TOKEN, functionName: "transfer", args }, context);
+  await context.resolver.token(TOKEN);
+  expect(rpc.requests.length).toBeGreaterThan(0);
+  const sent = rpc.requests.map(({ params }) => {
+    const { keys = [], transaction } = params as { keys?: string[]; transaction?: string };
+    return [...keys, transaction ?? ""].map((text) => Buffer.from(text, "base64").toString("hex")).join(" ");
+  }).join(" ");
+  for (const secret of ["01".repeat(32), "02".repeat(32), (987654321).toString(16)]) expect(sent).not.toContain(secret);
+});
