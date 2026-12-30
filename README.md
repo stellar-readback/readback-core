@@ -54,12 +54,15 @@ for (const { invocation } of view.operations) {
 
 - Always make the raw call available (`raw`), also when there is an explanation.
 - `unverified` means that the token contract gave its own name and scale. Any contract can use any name.
-- `omitted` counts the parameters with no label. `unshownItems` counts the list items with no label. Tell the reader about them.
+- `omitted` counts the parameters with no label. `unshownItems` counts the list items with no label, and `unshownMembers` counts the members of a struct or a tuple. Tell the reader about them. Subtract `outsideFields` from `omitted`: these fields point outside a list and are not values.
+- `conditions` has the fee, the memo and the time limits. A wrong memo can send a payment to a different customer of an exchange.
+- `tokenFailed` means that a request failed. Do not say that the token has no scale.
+- `extreme` means that an amount is 0, or the largest number of its type.
 - `addressNotSigned` means that a permission has the old form, in which the signature does not cover the address.
 
 ## Limits
 
-- Readback explains contract calls. It does not explain classic operations such as payments. It shows their contents and says so.
+- Readback explains contract calls and five classic operations: payment, new account, trustline, account settings and account merge. For each other operation, it shows the contents and says that it does not explain them.
 - An RPC server gives only the current state of a contract. For a transaction that already ran, Readback shows the raw call if the contract changed in a later ledger. If it changed in the same ledger, the order is not known, and Readback uses the current state.
 - The data that a wallet signs is the same for "address V2" and for "address with delegates" permissions. `readAuthPreimage` gives `address_v2` for both.
 - A transaction with thousands of levels of nested values can be refused.

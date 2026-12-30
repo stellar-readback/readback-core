@@ -83,25 +83,25 @@ Status words:
 | R2 | Read one permission that a wallet must sign alone (an authorization preimage) | Built |
 | R3 | Explain a contract call only if the label file is valid, lists the Wasm hash, fits the contract interface and fits the values of the call | Built |
 | R4 | If a check fails, show no label or intent from the label file. Show the raw call and one of 17 reason codes | Built |
-| R5 | Give the raw values of every contract call, also when the call is explained | Partly built. Core does it. If the network fails, the CLI and the web page show an error and no raw call |
+| R5 | Give the raw values of every contract call, also when the call is explained | Built. After a network error, both apps show the raw call and the error |
 | R6 | Explain `transfer`, `approve`, `burn` and `trust` of a Stellar asset with no label file, only if the asset hashes to the contract ID | Built |
-| R7 | Show the full tree of permissions. Explain a permission only if its rule sets `auth` and the address there is the account that gives permission | Partly built. The tree is complete, but the delegate accounts of a permission are not in the result |
+| R7 | Show the full tree of permissions. Explain a permission only if its rule sets `auth` and the address there is the account that gives permission | Built. The tree includes the delegate accounts |
 | R8 | Mark an old type of permission, in which the signature does not cover the account address | Built |
-| R9 | Show exact token amounts. Mark a name or scale that comes from the token contract itself. Mark an amount with no known scale | Partly built. The mark is on the field. The sentence has no mark, and the contract ID of an unverified token is only in the raw call |
+| R9 | Show exact token amounts. Mark a name or scale that comes from the token contract itself. Mark an amount with no known scale | Built. The field and the sentence have the mark, and the full contract ID of an unverified token is beside it |
 | R10 | Use a list of known tokens for names and scales, before the data of the token contract | Partly built. Core accepts `curatedTokens`, but the CLI and the web app do not pass a list. The list has only Stellar assets, which core proves without it, so it would change nothing now |
-| R11 | Count the values that have no label | Partly built. Core counts parameters (`omitted`) and list items (`unshownItems`). It does not count a member of a struct or a tuple when a label shows a different member of it. It also counts list positions that the call does not have, so the number can be too high |
+| R11 | Count the values that have no label | Built. Core counts parameters, list items, and members of a struct or a tuple. Fields that point outside a list have their own number |
 | R12 | For a transaction that already ran: say if it failed, and explain no contract that changed in a later ledger | Built, but too strict. A contract that only wrote new data also counts as changed |
 | R13 | Show the raw contents and a note for operations that are not contract calls | Built |
-| R14 | Explain payments and new accounts | Planned: [core issue 1](https://github.com/stellar-readback/readback-core/issues/1) |
-| R15 | Explain trustlines, account settings and account merges | Planned: [core issue 2](https://github.com/stellar-readback/readback-core/issues/2) |
+| R14 | Explain payments and new accounts | Built |
+| R15 | Explain trustlines, account settings and account merges | Built |
 
 ### 4.2 Words and languages
 
 | # | Readback must | Status |
 |---|---|---|
-| R16 | Make one sentence for each explained call from a phrase pack. A value must not be able to add a placeholder | Partly built. 16 of 24 intents have only a title, for example "Use a lending pool" |
+| R16 | Make one sentence for each explained call from a phrase pack. A value must not be able to add a placeholder | Built. No person has reviewed the sentences |
 | R17 | Show the web page in English, Spanish and French | Built. No person has reviewed the translations |
-| R18 | Show all output of `readback show` in the selected language | Partly built. `--locale` changes the sentences and labels. The other text is English: [cli issue 1](https://github.com/stellar-readback/readback-cli/issues/1) |
+| R18 | Show all output of `readback show` in the selected language | Built. The error messages and `--help` are in English |
 | R19 | Have each phrase pack checked by a person who knows the language | Planned: [Spanish](https://github.com/stellar-readback/readback-labels/issues/7), [French](https://github.com/stellar-readback/readback-labels/issues/8). The English pack also has `reviewed: false` |
 
 ### 4.3 Write and check label files
@@ -121,7 +121,7 @@ Status words:
 | R25 | Give label files for mainnet contracts, each with a review file and the stored interface | Built: 14 files. All are drafts |
 | R26 | Have each label file compared with the source code by a person who did not write it | Planned. No file is reviewed. First issues: [1](https://github.com/stellar-readback/readback-labels/issues/1), [2](https://github.com/stellar-readback/readback-labels/issues/2), [3](https://github.com/stellar-readback/readback-labels/issues/3) |
 | R27 | Test label files with recorded mainnet transactions | Planned: [labels issue 6](https://github.com/stellar-readback/readback-labels/issues/6). Tests now use sample values |
-| R28 | Tell the reader when the labels are a draft | Partly built. The web page says it for the main call. It does not say it for a call in the permission list. The CLI cannot say it, because it does not read review files |
+| R28 | Tell the reader when the labels are a draft | Built. Both apps say it for each described call. Question 2 is still open: hide or mark a draft |
 
 ### 4.5 The web page
 
@@ -150,14 +150,14 @@ These rules are more important than a feature. A change that breaks one of them 
 |---|---|---|
 | S1 | Never use the words "safe", "trusted" or "verified contract" for a contract, a label or a call. A label is a statement by its author | Partly built. Tests check the phrases and the web messages. The label check refuses these words in label files. The name of an unverified token can still contain them |
 | S2 | Never guess. If a check is not certain, the result is the raw call and a reason | Built |
-| S3 | Never hide a value. The full raw call is always available, and values with no label are counted | Partly built. If there is a raw call, it is complete. It is missing after a network error (R5). The count has the gaps in R11. In that case, the web page can say that it found a label for each value |
+| S3 | Never hide a value. The full raw call is always available, and values with no label are counted | Built. The raw call is always available, and the counts have no known gap |
 | S4 | Treat label files, token names, network data and pasted text as untrusted. The web app puts no HTML text into the page. The CLI makes control characters visible | Built |
 | S5 | Use `bigint` for on-chain integers. No amount goes through a floating-point number | Built |
 | S6 | Never send the pasted transaction to a server. The web app has no server route that could receive it | Built |
 | S7 | Never ask for a secret. The web page clears a secret key or recovery words and sends nothing | Built. This is a help, not a guarantee |
 | S8 | A text of 64 hex characters can be a transaction hash or a private key. Never send it before the person says that it is a hash | Built. The web page asks. The CLI needs `--hash` |
-| S9 | The CLI stops when the input is a secret key or recovery words, and never prints them | Partly built. The CLI finds a secret key in each argument, and does not repeat an incorrect argument. It does not recognize recovery words: [cli issue 2](https://github.com/stellar-readback/readback-cli/issues/2) |
-| S10 | A network error must not look like a fact about the contract | Partly built. The apps show an error when a contract cannot be read. An error in a token request gives a raw amount with no error message. An error in the source of the label files looks like "no label file". A server for the wrong network can make a correct asset look false |
+| S9 | The CLI stops when the input is a secret key or recovery words, and never prints them | Built. The CLI looks in all arguments, in standard input and in the label files. It does not repeat the text |
+| S10 | A network error must not look like a fact about the contract | Built. A failed request for a contract, a token or a label file has its own text. The CLI stops if the RPC server is for a different network |
 | S11 | Set `auth` only after the source code was read, with evidence that the Wasm comes from it. Only a person can set `reviewed` | Partly built. The check demands the link, the note and the evidence kind. It cannot prove who read the code |
 
 ## 6. Non-goals

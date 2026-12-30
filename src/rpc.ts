@@ -191,7 +191,8 @@ export function createRpcResolver(options: RpcOptions): Resolver {
       call(id, "decimals"),
       call(id, "symbol"),
     ]);
-    if (decimalsResult.status === "rejected" && symbolResult.status === "rejected" && sources.length === 0) {
+    // Without the scale the amount is a raw number. The reader must know that a failed request is the cause.
+    if (decimalsResult.status === "rejected" && sources.length === 0) {
       const cause: unknown = decimalsResult.reason;
       throw cause instanceof ReadbackError
         ? cause
