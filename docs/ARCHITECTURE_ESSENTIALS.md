@@ -24,7 +24,8 @@ Every contribution updates `ROADMAP.md` of its repo in the same pull request.
 - 64 hex characters can be a private key: web asks first, CLI needs `--hash`
 - Secret key or recovery words in web: clear the field, send nothing
 - All outside text is untrusted: no HTML injection in web, `clean()` in the CLI
-- Never repeat pasted input in an error message. The CLI still does this in some messages (B16)
+- Secret key in any CLI argument: stop, send nothing. The rules are in web `lib/input.ts` and cli `src/secrets.ts`: change both together
+- Never repeat pasted input in an error message. In the CLI, only `pathName()` can repeat a path
 
 ## Core ([detail](ARCHITECTURE.md#3-main-interfaces))
 
@@ -73,7 +74,7 @@ Every contribution updates `ROADMAP.md` of its repo in the same pull request.
 - Do not hide the raw call after a network error. The apps do this now (B1)
 - A failed token or label request must not look like a fact (B2)
 - The sentence does not mark an unverified token or a different payer. The fields and cautions must stay (E3, E4)
-- Labels are for a Wasm hash. Do not write that they prove which contract or owner it is (E5)
+- Labels are for a Wasm hash. Name the project only for a contract in the review: `labelSource()` in web. The permission list and the CLI have no caution yet (E5)
 - Fee, memo and time limits are not in `TransactionView`. Do not say that the result is complete (E1)
 - A change in core can break cli, labels and web. Run their tests too (B9)
 - Do not connect `curatedTokens` to `tokens.json`: Stellar assets do not need it (O2)

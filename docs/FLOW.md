@@ -133,7 +133,7 @@ There are no cookies, no `sessionStorage` and no state on a server.
 flowchart TB
   subgraph show["readback show"]
     s1["Argument"] --> s2{"Form of the text"}
-    s2 -->|secret key that starts with S| stop["Stop, exit code 2<br/>Send nothing"]
+    s2 -->|secret key in any argument| stop["Stop, exit code 2<br/>Send nothing"]
     s2 -->|64 hex, no --hash| stop
     s2 -->|64 hex with --hash| s3["getTransaction"]
     s2 -->|other text| s4["Read phrase pack and label folder"]
@@ -160,9 +160,10 @@ flowchart TB
   end
 ```
 
+- The search for a secret key is the same for each command. It is the first step, before the CLI reads the options.
 - With `--hash`, the CLI also reads the phrase pack and the label folder, before it sends the hash.
 - The CLI stores nothing. It writes a file only for `init --out`, and never over an existing file.
-- The shell can keep the arguments in its history (E17). Some error messages also repeat an argument (B16).
+- The shell can keep the arguments in its history (E17). An error message does not repeat an argument, except a path that cannot be a secret.
 
 ## 5. Label data
 

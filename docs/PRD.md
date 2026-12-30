@@ -156,7 +156,7 @@ These rules are more important than a feature. A change that breaks one of them 
 | S6 | Never send the pasted transaction to a server. The web app has no server route that could receive it | Built |
 | S7 | Never ask for a secret. The web page clears a secret key or recovery words and sends nothing | Built. This is a help, not a guarantee |
 | S8 | A text of 64 hex characters can be a transaction hash or a private key. Never send it before the person says that it is a hash | Built. The web page asks. The CLI needs `--hash` |
-| S9 | The CLI stops when the input is a secret key or recovery words, and never prints them | Partly built. Only `show` finds a secret key that starts with `S`. In another place, for example after `check`, the error message prints the key (B16). The CLI does not recognize recovery words: [cli issue 2](https://github.com/stellar-readback/readback-cli/issues/2) |
+| S9 | The CLI stops when the input is a secret key or recovery words, and never prints them | Partly built. The CLI finds a secret key in each argument, and does not repeat an incorrect argument. It does not recognize recovery words: [cli issue 2](https://github.com/stellar-readback/readback-cli/issues/2) |
 | S10 | A network error must not look like a fact about the contract | Partly built. The apps show an error when a contract cannot be read. An error in a token request gives a raw amount with no error message. An error in the source of the label files looks like "no label file". A server for the wrong network can make a correct asset look false |
 | S11 | Set `auth` only after the source code was read, with evidence that the Wasm comes from it. Only a person can set `reviewed` | Partly built. The check demands the link, the note and the evidence kind. It cannot prove who read the code |
 
@@ -247,7 +247,7 @@ We attacked our own product with made-up data. This section says what a user wou
 | Q7 | The person pays a very large fee, or sends to an exchange with a wrong memo | High | Confirmed: the result does not change (E1) | Show the fee, the memo and the time limits before version 0.1.0 |
 | Q8 | The money comes from, or goes to, a different account than the person thinks | High | Confirmed: the field shows the account, but the sentence and the cautions do not (E3) | Add a caution for each account that is not the source |
 | Q9 | A token uses the name of a known token | High | Confirmed: the caution is below the sentence, not in it (E4) | Mark the token in the sentence |
-| Q10 | Another person uses the same contract code with different settings | High | Confirmed: the labels are the same (E5). The standard works this way | Say that labels are for the code, not for the owner of the contract |
+| Q10 | Another person uses the same contract code with different settings | High | Partly solved: the web page says it for the main call, and does not name the project. The permission list and the CLI do not say it yet (E5) | Say that labels are for the code, not for the owner of the contract |
 | Q11 | The person gives an allowance with no practical limit, or accepts a minimum of 0 | Medium | Confirmed: only a number (E9) | Say the fact in words. Give no advice |
 | Q12 | The person borrows, but thinks that they supply | Medium | Read in code: the title is "Use a lending pool" for both (E10) | Put the action in the title |
 | Q13 | The person selected the wrong network | Medium | Confirmed: the result does not name the network (E8) | Show the network in each result |
