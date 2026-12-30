@@ -25,18 +25,19 @@ export const en: PhrasePack = {
       sentence: "Let {Spender} spend up to {Allowance} from {Owner}",
     },
     "Burn tokens": { title: "Burn tokens", sentence: "Destroy {Amount} from {From}" },
-    "Add trustline": { title: "Add trustline", sentence: "Let {Account} hold this asset" },
+    "Add trustline": { title: "Add trustline", sentence: "Let {Account} hold {Asset}" },
     "Swap tokens": { title: "Swap tokens", sentence: "Swap {You pay} for at least {Min. received}" },
   },
   labels: same(
-    "Amount", "Recipient", "From", "Spender", "Allowance", "Expires (ledger)", "Owner", "Account",
+    "Amount", "Recipient", "From", "Spender", "Allowance", "Expires (ledger)", "Owner", "Account", "Asset",
     "You pay", "Min. received", "Fee",
   ),
   reasons: {
     no_descriptor: "No label file describes this call. Only the raw call is shown.",
     invalid_descriptor: "The label file for this call has errors, so it is not used.",
+    descriptor_source_failed: "The label source did not answer, so this call cannot be explained.",
     contract_unresolved: "The code of this contract could not be found, so the call cannot be explained.",
-    state_changed_since: "This contract changed after the transaction, so the current label file may not fit.",
+    state_changed_since: "The data of this contract changed after the transaction, and its code may have changed too.",
     spec_missing: "The contract does not publish a readable interface, so its label file cannot be checked.",
     argument_mismatch: "The values in this call do not fit the label file.",
     decimals_disagree: "Two sources give different scales for the token, so the amount is not clear.",
@@ -56,6 +57,8 @@ export const en: PhrasePack = {
 const lookup = <T>(table: Record<string, T>, key: string): T | undefined =>
   Object.hasOwn(table, key) ? table[key] : undefined;
 
+const shortContract = (id: string): string => `${id.slice(0, 4)}…${id.slice(-4)}`;
+
 /**
  * The sentence in parts: text, or the field that fills a placeholder. A user interface can use
  * this to show a long address in a short form, or to mark an unverified token name.
@@ -72,9 +75,20 @@ export function sentenceParts(view: InvocationView, pack: PhrasePack): (string |
       if (piece !== "") parts.push(piece);
       continue;
     }
-    const line = view.fields.find((f) => f.label === piece.slice(1, -1));
-    if (!line) return [phrase.title];
-    parts.push(line);
+    const name = piece.slice(1, -1);
+    const line = view.fields.find((f) => f.label === name);
+    if (line) {
+      parts.push(line);
+      if (line.unverified && line.tokenContract !== undefined) {
+        parts.push(` (unverified, ${shortContract(line.tokenContract)})`);
+      }
+      continue;
+    }
+    if (name === "Asset" && view.assetLabel !== undefined) {
+      parts.push(view.assetLabel);
+      continue;
+    }
+    return [phrase.title];
   }
   return parts;
 }

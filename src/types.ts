@@ -51,6 +51,7 @@ export type ParseResult =
 export type ReasonCode =
   | "no_descriptor"
   | "invalid_descriptor"
+  | "descriptor_source_failed"
   | "contract_unresolved"
   | "state_changed_since"
   | "spec_missing"
@@ -103,6 +104,10 @@ export interface Line {
   unverified?: boolean;
   /** The amount is a raw integer, because the scale of the token is not known. */
   unscaled?: boolean;
+  /** The token metadata request failed (network or RPC error), rather than returning no scale. */
+  tokenFailed?: boolean;
+  /** The contract ID of the token for an amount field. */
+  tokenContract?: string;
 }
 
 export type InvocationView = {
@@ -116,10 +121,16 @@ export type InvocationView = {
       described: true;
       intent: string;
       fields: Line[];
-      /** Parameters that no field shows. */
+      /** Parameters that no field shows, plus fields that point outside a list (SEP). */
       omitted: number;
       /** Set when a list in the call has items that no field shows, for example a sixth request when labels cover five. */
       unshownItems?: number;
+      /** Set when a struct or tuple that a label enters has members that no path reaches. */
+      unshownMembers?: number;
+      /** Set when fields in the label file point outside a list; this subset of `omitted` is not a missing value. */
+      outsideFields?: number;
+      /** The address at the `auth` path of the rule, when the rule sets `auth`. */
+      authAddress?: string;
     }
   | { described: false; reason: ReasonCode; reasonText: string }
 );

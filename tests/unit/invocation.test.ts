@@ -1,10 +1,10 @@
 // SEP 4.1, 4.2, 5.1 and 6: which calls are described, and the raw fallback
 import { xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
-import { type ContractInfo, readInvocation } from "../../src/index.ts";
+import { type ContractInfo, en, readInvocation, toSentence } from "../../src/index.ts";
 import { APP_SPEC, call, field, INTENT, LABEL, SECRETS, sendToken, world } from "../helpers/app.ts";
 import {
-  addr, ALICE, APP, APP_HASH, context, document, fnSpec, hashOf, i128, type Json, TOKEN, val, vals, type World,
+  addr, ALICE, APP, APP_HASH, BOB, context, document, fnSpec, hashOf, i128, type Json, TOKEN, USDC, USDC_SAC, val, vals, type World,
 } from "../helpers/build.ts";
 import { described, expectNoLeak, expectRaw } from "../helpers/expect.ts";
 
@@ -167,6 +167,54 @@ describe("token metadata of a Wasm token (SEP 3.1)", () => {
     const value = (await amountOf({ decimals: 7, symbol: "A".repeat(100_000), source: "contract" }))?.value ?? "";
     expect(value).toMatch(/^25 A+(…|\.\.\.)$/);
     expect(value.length).toBeLessThanOrEqual(64);
+  });
+
+  it("sets tokenContract on amount fields and marks an unverified symbol with spaces in the sentence (CORE-7)", async () => {
+    const view = described(await sendToken([{ decimals: 7, symbol: "USDC to a friend", source: "contract" }]));
+    expect(view.fields[0]).toMatchObject({
+      label: "Amount",
+      value: "25 USDC to a friend",
+      unverified: true,
+      tokenContract: TOKEN,
+    });
+    const shortId = `${TOKEN.slice(0, 4)}…${TOKEN.slice(-4)}`;
+    expect(toSentence(view, en)).toContain(`25 USDC to a friend (unverified, ${shortId})`);
+  });
+
+  it("sets tokenContract for another token referenced by path, and a Stellar asset has no unverified mark (CORE-7)", async () => {
+    const fields = [field(["amount"], { format: "amount", token: { path: ["token"] } })];
+    const view = described(await call("pay", [addr(ALICE), addr(TOKEN), i128(50_000_000)], fields, {}, {
+      tokens: { [TOKEN]: [{ decimals: 7, symbol: "POOL", source: "curated" }] },
+    }));
+    expect(view.fields[0]).toMatchObject({ value: "5 POOL", tokenContract: TOKEN });
+    expect(view.fields[0]?.unverified ?? false).toBe(false);
+
+    const sacView = described(await readInvocation(
+      { contract: USDC_SAC, functionName: "transfer", args: [val(addr(ALICE)), val(addr(BOB)), val(i128(50_000_000))] },
+      context({ contracts: { [USDC_SAC]: { kind: "stellar_asset", asset: USDC } } }),
+    ));
+    expect(sacView.fields[0]).toMatchObject({ tokenContract: USDC_SAC });
+    expect(toSentence(sacView, en)).not.toContain("unverified");
+  });
+});
+
+describe("authAddress on described calls (CORE-8)", () => {
+  it("sets authAddress to the address at the auth path for a Wasm transfer", async () => {
+    const view = described(await sendToken([{ decimals: 7, symbol: "POOL", source: "curated" }]));
+    expect(view.authAddress).toBe(ALICE);
+  });
+
+  it("sets authAddress for a Stellar asset transfer", async () => {
+    const view = described(await readInvocation(
+      { contract: USDC_SAC, functionName: "transfer", args: [val(addr(ALICE)), val(addr(BOB)), val(i128(50_000_000))] },
+      context({ contracts: { [USDC_SAC]: { kind: "stellar_asset", asset: USDC } } }),
+    ));
+    expect(view.authAddress).toBe(ALICE);
+  });
+
+  it("omits authAddress when the rule has no auth path", async () => {
+    const view = described(await call("pay", [addr(ALICE), addr(TOKEN), i128(5)], [field(["amount"])]));
+    expect(view.authAddress).toBeUndefined();
   });
 });
 

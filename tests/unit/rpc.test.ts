@@ -1,10 +1,10 @@
 // SEP 4.1 and PRD R12, S6 (createRpcResolver)
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readInvocation } from "../../src/index.ts";
-import { createRpcResolver, fetchWasm } from "../../src/rpc.ts";
+import { createRpcResolver, fetchNetworkPassphrase, fetchWasm } from "../../src/rpc.ts";
 import { sendToken } from "../helpers/app.ts";
-import { addr, ALICE, APP, APP_HASH, BOB, contract, fnSpec, i128, type Json, PUBLIC, TOKEN, USDC, USDC_ISSUER, USDC_SAC, val, XLM_SAC } from "../helpers/build.ts";
-import { expectRaw } from "../helpers/expect.ts";
+import { addr, ALICE, APP, APP_HASH, BOB, contract, fnSpec, i128, type Json, PUBLIC, TESTNET, TOKEN, USDC, USDC_ISSUER, USDC_SAC, val, XLM_SAC } from "../helpers/build.ts";
+import { expectRaw, expectReadbackError } from "../helpers/expect.ts";
 import { FakeRpc, RPC_URL, wasmWithSpec } from "../helpers/fake-rpc.ts";
 
 const WASM = wasmWithSpec([fnSpec("hello", [["to", "address"]])]);
@@ -152,13 +152,47 @@ it("sends only contract IDs and ledger keys (PRD S6)", async () => {
   for (const secret of ["01".repeat(32), "02".repeat(32), (987654321).toString(16)]) expect(sent).not.toContain(secret);
 });
 
-describe("Wasm hash verification", () => {
+describe("Wasm hash verification (CORE-11)", () => {
   it("fetchWasm returns the bytes when the hash matches", async () => {
     const hash = rpc.code(WASM);
     expect(await fetchWasm({ rpcUrl: RPC_URL }, hash)).toEqual(WASM);
   });
 
-  // Paused pending human decision on readback-web/tests/helpers/page.ts Wasm fixtures (CORE-11).
-  it.todo("fetchWasm throws rpc_error when the returned Wasm hash does not match the requested hash");
-  it.todo("resolver rejects with rpc_error when the server returns Wasm with a different hash");
+  it("fetchWasm throws rpc_error when the returned Wasm hash does not match the requested hash", async () => {
+    rpc.code(WASM, APP_HASH);
+    const error = await expectReadbackError(fetchWasm({ rpcUrl: RPC_URL }, APP_HASH));
+    expect(error.code).toBe("rpc_error");
+  });
+
+  it("resolver rejects with rpc_error when the server returns Wasm with a different hash", async () => {
+    rpc.code(WASM, APP_HASH);
+    rpc.instance(APP, { wasm: APP_HASH });
+    const error = await expectReadbackError(resolver().contract(APP));
+    expect(error.code).toBe("rpc_error");
+  });
+});
+
+describe("fetchNetworkPassphrase (CORE-12)", () => {
+  it("returns the network passphrase from getNetwork", async () => {
+    expect(await fetchNetworkPassphrase({ rpcUrl: RPC_URL })).toBe(PUBLIC);
+  });
+
+  it("returns a different network passphrase when the server reports one", async () => {
+    const testnetFetch: typeof globalThis.fetch = async () =>
+      Response.json({ jsonrpc: "2.0", id: 1, result: { passphrase: TESTNET, protocolVersion: 25 } });
+    expect(await fetchNetworkPassphrase({ rpcUrl: RPC_URL, fetch: testnetFetch })).toBe(TESTNET);
+  });
+
+  it("throws rpc_error when the server omits passphrase", async () => {
+    const badFetch: typeof globalThis.fetch = async () =>
+      Response.json({ jsonrpc: "2.0", id: 1, result: { protocolVersion: 25 } });
+    const error = await expectReadbackError(fetchNetworkPassphrase({ rpcUrl: RPC_URL, fetch: badFetch }));
+    expect(error.code).toBe("rpc_error");
+  });
+
+  it("throws rpc_error when the server is unreachable", async () => {
+    const downFetch: typeof globalThis.fetch = () => Promise.reject(new Error("ECONNREFUSED"));
+    const error = await expectReadbackError(fetchNetworkPassphrase({ rpcUrl: RPC_URL, fetch: downFetch }));
+    expect(error.code).toBe("rpc_error");
+  });
 });

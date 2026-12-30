@@ -1,5 +1,5 @@
 import * as xdr from "@stellar/stellar-sdk/xdr";
-import { specFromWasm } from "./spec.ts";
+import { specFromWasm, wasmHash } from "./spec.ts";
 import { type ContractInfo, ReadbackError, type Resolver, type TokenMetadata } from "./types.ts";
 
 /** A token that a person checked. Do not list Stellar assets here: Readback proves those by their hash. */
@@ -77,11 +77,25 @@ async function ledgerEntry(options: Pick<RpcOptions, "rpcUrl" | "fetch">, key: x
   return { data, changedAt: Number(found.lastModifiedLedgerSeq) };
 }
 
+/** Reads the network passphrase that the RPC server serves. */
+export async function fetchNetworkPassphrase(options: Pick<RpcOptions, "rpcUrl" | "fetch">): Promise<string> {
+  const result = await rpcRequest(options, "getNetwork", {}) as { passphrase?: unknown } | null;
+  if (typeof result?.passphrase !== "string" || result.passphrase.length === 0) {
+    throw new ReadbackError("rpc_error", "The RPC server did not return a network passphrase.");
+  }
+  return result.passphrase;
+}
+
 /** The contract code with a Wasm hash, or null when the network does not have it. */
 export async function fetchWasm(options: Pick<RpcOptions, "rpcUrl" | "fetch">, hash: string): Promise<Uint8Array | null> {
   const key = xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: xdr.Hash.fromXdr(hash, "hex") as xdr.Hash }));
   const found = await ledgerEntry(options, key);
-  return found?.data.type === "contractCode" ? found.data.contractCode.code : null;
+  if (found?.data.type !== "contractCode") return null;
+  const { code } = found.data.contractCode;
+  if (wasmHash(code) !== hash.toLowerCase()) {
+    throw new ReadbackError("rpc_error", "The RPC server gave contract code that does not match the requested hash.");
+  }
+  return code;
 }
 
 /** Reads contracts and tokens from a Stellar RPC server. It sends contract IDs and ledger keys only. */
@@ -173,9 +187,18 @@ export function createRpcResolver(options: RpcOptions): Resolver {
     if (known) sources.push({ decimals: known.decimals, symbol: known.symbol, source: "curated" });
     // A contract can give other values now than at the time of an old transaction.
     if (options.asOfLedger !== undefined && (await contract(id)).kind === "unresolved") return sources;
-    const [decimals, symbol] = await Promise.all(
-      ["decimals", "symbol"].map((name) => call(id, name).catch(() => null)),
-    );
+    const [decimalsResult, symbolResult] = await Promise.allSettled([
+      call(id, "decimals"),
+      call(id, "symbol"),
+    ]);
+    if (decimalsResult.status === "rejected" && symbolResult.status === "rejected" && sources.length === 0) {
+      const cause: unknown = decimalsResult.reason;
+      throw cause instanceof ReadbackError
+        ? cause
+        : new ReadbackError("rpc_error", "The RPC server did not answer the token metadata request.", { cause });
+    }
+    const decimals = decimalsResult.status === "fulfilled" ? decimalsResult.value : null;
+    const symbol = symbolResult.status === "fulfilled" ? symbolResult.value : null;
     const scale = decimals?.type === "scvU32" ? decimals.u32 : null;
     const name = symbol?.type === "scvString" ? symbol.str : symbol?.type === "scvSymbol" ? symbol.sym : null;
     // `toJson` writes unsafe bytes as escapes. If it changes the text, keep a character that fails the symbol rule.
