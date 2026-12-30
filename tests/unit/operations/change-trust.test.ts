@@ -62,14 +62,16 @@ describe("changeTrust (CORE-16)", () => {
   it("native gives the raw contents with no explanation", async () => {
     const view = await readTransaction(envelope([changeTrustOp("native", MAX_I64)], ALICE), context());
     expect(view.operations[0]?.explanation).toBeUndefined();
-    expect(view.operations[0]?.note ?? "").not.toBe("");
+    expect(view.operations[0]?.unexplainedReason).toBe("unknown_value");
+    expect(view.operations[0]?.note).toContain("does not know");
     expect((view.operations[0]?.raw ?? []).length).toBeGreaterThan(0);
   });
 
   it("a negative limit gives the raw contents with no explanation", async () => {
     const view = await readTransaction(envelope([changeTrustOp(USDC_ASSET, "-1")], ALICE), context());
     expect(view.operations[0]?.explanation).toBeUndefined();
-    expect(view.operations[0]?.note ?? "").not.toBe("");
+    expect(view.operations[0]?.unexplainedReason).toBe("unknown_value");
+    expect(view.operations[0]?.note).toContain("does not know");
     expect((view.operations[0]?.raw ?? []).length).toBeGreaterThan(0);
   });
 });

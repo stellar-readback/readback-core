@@ -14,3 +14,4 @@
 - An amount that is 0 or the largest number has `extreme` in its `Line`.
 - If only the request for the scale of a token fails, `tokenFailed` is set.
 - The message for a text that cannot be decoded says that a part can be missing, or that this version is too old.
+- An operation with a value that this version does not know has `unexplainedReason`, and its note gives this reason.

@@ -1,7 +1,7 @@
 import type * as xdr from "@stellar/stellar-sdk/xdr";
 import type { TransactionConditions } from "./conditions.ts";
 import type { DelegateView } from "./delegates.ts";
-import type { ExplainedOperation } from "./operations/index.ts";
+import type { ExplainedOperation, OperationReason } from "./operations/index.ts";
 
 /** The commit of the draft SEP "Contract Display Descriptors" that this package follows. */
 export const SEP_COMMIT = "19e64bc5f3f48b5ee204181e1745c24640f58653";
@@ -178,6 +178,8 @@ export interface OperationView {
   auth: AuthEntryView[];
   /** Set for an operation that Readback does not explain. */
   note?: string;
+  /** Set when Readback can explain this type of operation, but not this one. */
+  unexplainedReason?: OperationReason;
   /** The full raw contents of a non-contract operation. */
   raw?: Line[];
 }
