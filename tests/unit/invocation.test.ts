@@ -122,7 +122,7 @@ describe("token metadata of a Wasm token (SEP 3.1)", () => {
     expect(await amountOf()).toMatchObject({ value: "250000000 (raw units)", unscaled: true });
   });
 
-  it("no decimals and no symbol for another token gives raw units and its contract ID (SPEC section 4)", async () => {
+  it("no decimals and no symbol for another token gives raw units and its contract ID (SEP 3.1, PRD R9)", async () => {
     const fields = [field(["amount"], { format: "amount", token: { path: ["token"] } })];
     const view = described(await call("pay", [addr(ALICE), addr(TOKEN), i128(5)], fields));
     expect(view.fields[0]).toMatchObject({ value: `5 (raw units) ${TOKEN}`, unscaled: true });
@@ -198,7 +198,7 @@ describe("hostile argument values", () => {
 
   it("text that is not UTF-8 stays different from other text", async () => {
     const value = async (byte: number) => (await raw(xdr.ScVal.scvString(new Uint8Array([0x41, byte])))).raw[0]?.value;
-    expect(await value(0xff)).not.toBe(await value(0xfe)); // SPEC rule 2.2: the full value is available
+    expect(await value(0xff)).not.toBe(await value(0xfe)); // PRD R5, S3: the full value is available
   });
 
   it("text cannot look like an address or a number", async () => {

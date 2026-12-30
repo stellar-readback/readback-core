@@ -1,7 +1,7 @@
-// SEP 4.1, SPEC section 2 (rules 6 and 7) and section 4 (createRpcResolver)
+// SEP 4.1 and PRD R12, S6 (createRpcResolver)
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readInvocation } from "../../src/index.ts";
-import { createRpcResolver } from "../../src/rpc.ts";
+import { createRpcResolver, fetchWasm } from "../../src/rpc.ts";
 import { sendToken } from "../helpers/app.ts";
 import { addr, ALICE, APP, APP_HASH, BOB, contract, fnSpec, i128, type Json, PUBLIC, TOKEN, USDC, USDC_ISSUER, USDC_SAC, val, XLM_SAC } from "../helpers/build.ts";
 import { expectRaw } from "../helpers/expect.ts";
@@ -94,7 +94,7 @@ describe("an external executable (CAP-85)", () => {
   });
 });
 
-describe("a transaction that was executed (SPEC rule 2.7)", () => {
+describe("a transaction that was executed (PRD R12)", () => {
   it.each([[499, "wasm"], [500, "wasm"], [501, "unresolved"]])("instance changed at ledger %d, transaction at 500: %s", async (ledger, kind) => {
     rpc.instance(APP, { wasm: rpc.code(WASM) }, ledger);
     const info = await resolver({ asOfLedger: 500 }).contract(APP);
@@ -136,7 +136,7 @@ describe("token metadata", () => {
   });
 });
 
-it("sends only contract IDs and ledger keys (SPEC rule 2.6)", async () => {
+it("sends only contract IDs and ledger keys (PRD S6)", async () => {
   rpc.instance(TOKEN, { wasm: rpc.code(WASM) });
   rpc.results["decimals"] = { u32: 7 };
   rpc.results["symbol"] = { string: "POOL" };
@@ -150,4 +150,15 @@ it("sends only contract IDs and ledger keys (SPEC rule 2.6)", async () => {
     return [...keys, transaction ?? ""].map((text) => Buffer.from(text, "base64").toString("hex")).join(" ");
   }).join(" ");
   for (const secret of ["01".repeat(32), "02".repeat(32), (987654321).toString(16)]) expect(sent).not.toContain(secret);
+});
+
+describe("Wasm hash verification", () => {
+  it("fetchWasm returns the bytes when the hash matches", async () => {
+    const hash = rpc.code(WASM);
+    expect(await fetchWasm({ rpcUrl: RPC_URL }, hash)).toEqual(WASM);
+  });
+
+  // Paused pending human decision on readback-web/tests/helpers/page.ts Wasm fixtures (CORE-11).
+  it.todo("fetchWasm throws rpc_error when the returned Wasm hash does not match the requested hash");
+  it.todo("resolver rejects with rpc_error when the server returns Wasm with a different hash");
 });

@@ -1,7 +1,7 @@
 // The public test cases (tests/fixtures/NOTICE.md) against readback-core.
 //
 // Differences in form that this file converts. No other difference is permitted.
-// 1. SPEC section 4 writes an issued asset as `USDC:G…`. The cases write `USDC (G…)` in an amount, and
+// 1. Readback writes an issued asset as `USDC:G…`. The cases write `USDC (G…)` in an amount, and
 //    `USDC (issuer G…)` or `XLM (native asset)` for the asset of a contract.
 // 2. The cases write the reason as a sentence. Readback gives a code: see `reasonCode`.
 // 3. The cases write `(unverified)` in the value. Readback has the flag `unverified`.
@@ -77,7 +77,7 @@ function reasonCode(sentence: string, ignored: boolean): ReasonCode {
     [/^legacy preimage /, "legacy_preimage"],
     [/^legacy credentials and the entry's root node is not described$/, "legacy_root_not_described"],
     [/^the address at the auth path \(\w+\) is not the entry's authorizer$/, "not_authorizer"],
-    // SPEC section 4: a document that exists but is not valid is `invalid_descriptor`. The cases ignore it before they look.
+    // PRD R4: a document that exists but is not valid is `invalid_descriptor`. The cases ignore it before they look.
     [/^no descriptor for this Wasm$/, ignored ? "invalid_descriptor" : "no_descriptor"],
     [/^descriptor invalid: /, "invalid_descriptor"],
     [/^no asset the wallet holds hashes to this contract ID$/, "asset_mismatch"],

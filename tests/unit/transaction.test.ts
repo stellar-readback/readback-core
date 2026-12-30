@@ -1,4 +1,4 @@
-// SPEC section 4: readTransaction, readAuthPreimage and bad XDR
+// PRD R1, R2, R13 and S4: readTransaction, readAuthPreimage and bad XDR
 import { Keypair, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 import { readAuthPreimage, ReadbackError, readTransaction, SEP_COMMIT } from "../../src/index.ts";
@@ -47,6 +47,30 @@ describe("operations", () => {
   it("keeps the order of operations", async () => {
     const view = await readTransaction(envelope([paymentOp(BOB, "1"), paymentOp(BOB, "2"), paymentOp(BOB, "3")]), context());
     expect(view.operations.map((operation) => operation.index)).toEqual([0, 1, 2]);
+  });
+
+  it("gives the same operations for a V0 and a V1 transaction with the same operations", async () => {
+    const operations = [paymentOp(BOB, "10000000"), invokeOp(CALL)];
+    const v0 = xdr.TransactionEnvelope.fromJson({
+      tx_v0: {
+        tx: {
+          source_account_ed25519: "01".repeat(32),
+          fee: 100,
+          seq_num: "1",
+          time_bounds: null,
+          memo: "none",
+          operations,
+          ext: "v0",
+        },
+        signatures: [],
+      },
+    }).toXdr("base64");
+    const v1 = envelope(operations, ALICE);
+    const v0View = await readTransaction(v0, context());
+    const v1View = await readTransaction(v1, context());
+    expect(v0View.source).toBe(ALICE);
+    expect(v0View.feeSource).toBeUndefined();
+    expect(v0View.operations).toEqual(v1View.operations);
   });
 });
 
