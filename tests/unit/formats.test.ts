@@ -1,4 +1,4 @@
-// SEP 3.1 to 3.4 and SPEC section 4 (formats)
+// SEP 3.1 to 3.4 and PRD R9, S5 (formats)
 import { describe, expect, it } from "vitest";
 import { formatAmount, formatDuration, formatPercent, formatTimestamp } from "../../src/index.ts";
 

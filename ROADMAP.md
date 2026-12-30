@@ -19,7 +19,7 @@ If a new problem gets a number in section 12 of `docs/ARCHITECTURE.md`, add it t
 
 ## Status
 
-Tasks of this repo: 0 done / 34 total. M0 is not in the count.
+Tasks of this repo: 2 done / 34 total. M0 is not in the count.
 
 ## What "100% ready" means
 
@@ -191,6 +191,7 @@ A result must not hide a value, and an error must not look like a fact. This com
   - Why: A broken server can give other code. This check does not stop a server that also gives a false hash for the contract. See [B7](docs/ARCHITECTURE.md#121-what-would-break).
   - Owner: agent. Size: small. Depends on: nothing.
   - Done when: A test with different code gives `rpc_error`. The tests of cli and web pass. Their fake contracts use made-up code with a real hash, so first change those test helpers in their own repos.
+  - Note: Paused pending a person's decision on the E2E test strategy: `readback-web/tests/helpers/page.ts` pairs synthetic Wasm with real mainnet hashes from `data/labels.json`.
 
 - [ ] **CORE-12: Add a function that reads the network of a server**
   - What: Export a function from `stellar-readback/rpc` that calls `getNetwork` and gives the passphrase.
@@ -258,7 +259,7 @@ People check the labels and the words, and the tests cover more cases.
   - Owner: agent, after a person agrees. Size: small. Depends on: nothing.
   - Done when: A test with an unknown form gives the new text, and the text does not repeat the input.
 
-- [ ] **CORE-21: Add a test for the old V0 form**
+- [x] **CORE-21: Add a test for the old V0 form**
   - What: Add a V0 transaction to `tests/unit/transaction.test.ts`.
   - Why: We tried it one time, but no test covers it. See [E20](docs/ARCHITECTURE.md#122-edge-cases-we-miss), [R1](docs/PRD.md#4-requirements).
   - Owner: agent. Size: small. Depends on: nothing.
@@ -346,7 +347,7 @@ These tasks are not necessary for "100% ready".
   - Owner: agent, after a person agrees. Size: small. Depends on: CORE-1.
   - Done when: A person decided "yes" or "no". If "yes", the job runs in all four repos.
 
-- [ ] **CORE-34: Replace "SPEC section" in the test comments**
+- [x] **CORE-34: Replace "SPEC section" in the test comments**
   - What: Write the section of the standard, or the requirement in the PRD, in place of "SPEC section" and "SPEC rule".
   - Why: The comments name an old plan that is not in the repos.
   - Owner: agent. Size: small. Depends on: nothing.
@@ -375,29 +376,29 @@ The items are in [section 12 of ARCHITECTURE.md](docs/ARCHITECTURE.md#12-hard-qu
 | B11 | [WEB-16](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
 | B12 | CORE-20 |
 | B13 | CORE-29 |
-| B14 | [CLI-17](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
-| B15 | [WEB-20](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
+| B14 | Done: [CLI-17](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
+| B15 | Done: [WEB-20](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
 | B16 | Done: [CLI-3](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
 | E1 | CORE-14, [CLI-12](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m2-complete-reading), [WEB-10](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m2-complete-reading) |
 | E2 | CORE-4, [CLI-7](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results), [WEB-4](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
 | E3 | CORE-8, [CLI-9](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results), [WEB-5](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
 | E4 | CORE-7, [CLI-8](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results), [LABELS-1](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m1-correct-and-honest-results), [WEB-6](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
-| E5 | [CLI-10](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results), [WEB-7](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results), [WEB-29](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results). Done: [WEB-1](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
+| E5 | [CLI-10](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results). Done: [WEB-1](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results), [WEB-7](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results), [WEB-29](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
 | E6 | CORE-5, [CLI-7](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results), [WEB-4](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
 | E7 | CORE-9, [LABELS-1](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m1-correct-and-honest-results), [WEB-9](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
-| E8 | [WEB-8](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
+| E8 | Done: [WEB-8](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
 | E9 | [CLI-19](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers), [WEB-23](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
 | E10 | [LABELS-2](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m2-complete-reading), [WEB-13](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m2-complete-reading) |
-| E11 | [CLI-10](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results), [WEB-7](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
+| E11 | [CLI-10](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results). Done: [WEB-7](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
 | E12 | CORE-17, [CLI-14](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m2-complete-reading), [WEB-12](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m2-complete-reading) |
 | E13 | [WEB-6](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
-| E14 | [LABELS-15](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
+| E14 | Done: [LABELS-15](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
 | E15 | CORE-30 |
 | E16 | CORE-30 |
 | E17 | [CLI-18](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
 | E18 | No action. It is a known limit. An RPC server gives only the current state. The PRD and the README say so |
 | E19 | CORE-22 |
-| E20 | CORE-21 |
+| E20 | Done: CORE-21 |
 | O1 | No action. The project owner decided to keep four repos (D2). CORE-19, [CLI-20](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m4-release) and [WEB-16](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) decrease the cost |
 | O2 | [LABELS-19](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers), [LABELS-21](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m5-later) |
 | O3 | [LABELS-18](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
@@ -419,7 +420,7 @@ The items are in [the PRD](docs/PRD.md#4-requirements). A requirement that is no
 
 | Item | Task |
 |---|---|
-| R1 | CORE-21 |
+| R1 | Done: CORE-21 |
 | R5 | [CLI-5](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results), [WEB-2](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
 | R7 | CORE-17, [CLI-14](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m2-complete-reading), [LABELS-6](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers), [LABELS-7](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers), [WEB-12](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m2-complete-reading) |
 | R9 | CORE-7, [CLI-8](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results), [WEB-6](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
@@ -432,10 +433,10 @@ The items are in [the PRD](docs/PRD.md#4-requirements). A requirement that is no
 | R17 | [LABELS-12](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers), [LABELS-13](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers), [WEB-18](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
 | R18 | [CLI-15](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
 | R19 | [LABELS-12](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers), [LABELS-13](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers), [LABELS-14](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
-| R22 | [CLI-1](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results), [CLI-2](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results), [CLI-23](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m4-release) |
+| R22 | [CLI-1](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results), [CLI-23](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m4-release). Done: [CLI-2](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
 | R26 | [LABELS-3](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers), [LABELS-4](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers), [LABELS-5](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers), [LABELS-8](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers), [LABELS-9](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
 | R27 | [LABELS-11](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
-| R28 | [CLI-10](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results), [WEB-7](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results), [WEB-14](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
+| R28 | [CLI-10](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results), [WEB-14](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers). Done: [WEB-7](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
 | R32 | [WEB-15](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
 | R33 | [WEB-15](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
 | R34 | [WEB-17](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
@@ -444,7 +445,7 @@ The items are in [the PRD](docs/PRD.md#4-requirements). A requirement that is no
 | R37 | [WEB-24](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m4-release), [WEB-26](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m4-release) |
 | S1 | CORE-7, [WEB-6](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
 | S3 | CORE-4, [CLI-5](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results), [WEB-2](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results), [WEB-4](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
-| S9 | [CLI-4](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results), [CLI-25](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers), [CLI-26](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers). Done: [CLI-3](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
+| S9 | [CLI-25](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers). Done: [CLI-3](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results), [CLI-4](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results), [CLI-26](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
 | S10 | CORE-6, CORE-12, [CLI-6](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results), [CLI-11](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results), [WEB-3](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
 | S11 | [LABELS-3](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers), [LABELS-4](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers), [LABELS-5](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers), [LABELS-6](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers), [LABELS-7](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers), [LABELS-8](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers), [LABELS-10](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
 
@@ -490,3 +491,4 @@ The questions are in [section 9 of the PRD](docs/PRD.md#9-open-product-questions
 | 2026-12-30 | None | Made this file |
 | 2026-12-30 | CORE-4, CORE-5, CORE-6, CORE-14, CORE-15, CORE-16, CORE-17, CORE-22, CORE-27 | Added scaffold files: draft types, notes and `it.todo` tests. No task is complete, and no behavior changed |
 | 2026-12-30 | None | CLI-3 and WEB-1 are done in their repos. Updated "Start here" and the coverage map (B16, E5, S9). Added the new tasks CLI-26 and WEB-29 |
+| 2026-12-30 | CORE-21, CORE-34 | Ticked CORE-21 (V0 transaction test) and CORE-34 (replaced "SPEC section" comments in `tests/`). Noted that CORE-11 is paused pending human decision on `readback-web/tests/helpers/page.ts` |

@@ -1,4 +1,4 @@
-// SPEC section 4 (phrases) and section 2 (words that are not permitted)
+// PRD R16 (phrases) and S1 (words that are not permitted)
 import { describe, expect, it } from "vitest";
 import { en, type InvocationView, type Line, type PhrasePack, type ReasonCode, toSentence } from "../../src/index.ts";
 

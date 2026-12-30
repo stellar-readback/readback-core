@@ -1,4 +1,4 @@
-// SEP section 1 and SPEC section 4 (parseDescriptor)
+// SEP section 1 and PRD R3 (parseDescriptor)
 import { describe, expect, it } from "vitest";
 import { parseDescriptor } from "../../src/index.ts";
 import { APP_HASH, sha256 } from "../helpers/build.ts";

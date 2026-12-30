@@ -1,4 +1,4 @@
-// `unshownItems`: a call must not hide a list item behind the items that a label file shows (SPEC section 2, rule 2)
+// `unshownItems`: a call must not hide a list item behind the items that a label file shows (PRD R11, S3)
 import { describe, expect, it } from "vitest";
 import { readTransaction } from "../../src/index.ts";
 import { call, field, INTENT, world } from "../helpers/app.ts";
