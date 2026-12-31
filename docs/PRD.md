@@ -118,7 +118,7 @@ Status words:
 
 | # | Readback must | Status |
 |---|---|---|
-| R25 | Give label files for mainnet contracts, each with a review file and the stored interface | Built: 19 files. All are drafts |
+| R25 | Give label files for mainnet contracts, each with a review file and the stored interface | Built: 22 files. All are drafts |
 | R26 | Have each label file compared with the source code by a person who did not write it | Planned. No file is reviewed. First issues: [1](https://github.com/stellar-readback/readback-labels/issues/1), [2](https://github.com/stellar-readback/readback-labels/issues/2), [3](https://github.com/stellar-readback/readback-labels/issues/3) |
 | R27 | Test label files with recorded mainnet transactions | Planned: [labels issue 6](https://github.com/stellar-readback/readback-labels/issues/6). Tests now use sample values |
 | R28 | Tell the reader when the labels are a draft | Built. Both apps say it for each described call. Question 2 is still open: hide or mark a draft |
@@ -182,9 +182,9 @@ Facts that we can count now:
 | Measure | Now | Goal |
 |---|---|---|
 | Public test cases of the draft standard that agree with core | 23 of 23 | All, after each change of the standard |
-| Label files with status `reviewed` | 0 of 19 | All |
+| Label files with status `reviewed` | 0 of 22 | All |
 | Phrase packs with `reviewed: true` | 0 of 3 | All |
-| Label files with a recorded mainnet transaction as a test | 14 of 19 (5 noted in `reviews/` with no recent direct call) | All for which a transaction exists |
+| Label files with a recorded mainnet transaction as a test | 17 of 22 (5 noted in `reviews/` with no recent direct call) | All for which a transaction exists |
 | Real mainnet contract calls explained (pre-sign, current state) | 438 of 634 (69.1%), across 3 of 19 unique contracts (2026-12-31 sample) | Higher as more label files are added |
 | Historical mainnet calls hitting `state_changed_since` (B4) | 452 of 634 (71.3%); 433 of 438 explained calls lost (2026-12-31 sample) | Measured; wording clarified in CORE-10 |
 | Known cases of a wrong explanation | No wrong value. Section 10 lists explanations that can mislead | None open. Each one gets a test |
@@ -217,9 +217,9 @@ Do not put a number here without its source.
 
 - **Some classic operations are raw.** Claimable balances, sponsorship, clawback, trustline flags, account data and liquidity pool deposits show raw contents and a note.
 - **Contract creation and code upload** show raw contents and a note.
-- **Few contracts.** There are 19 label files. A call to another contract is raw, unless it is one of the four functions of a Stellar asset.
+- **Few contracts.** There are 22 label files. A call to another contract is raw, unless it is one of the four functions of a Stellar asset.
 - **Upgrades remove the explanation.** A label file fits one Wasm hash. After an upgrade, the call is raw until somebody writes a new file.
-- **Permissions are often raw.** 10 of the 19 files set no `auth`, because the proof about the source is missing.
+- **Permissions are often raw.** 13 of the 22 files set no `auth`, because the proof about the source is missing.
 - **A label can show only a part of a value.** If a label shows one member of a struct or a tuple, no count says that other members have no label. They are in the raw call. This can hide a receiver from a person who reads only the labels.
 - **Most token names are marked as unverified.** This is true for each token that is not a Stellar asset, because the apps pass no token list (R10).
 - **The CLI knows only 5 English sentences** without `--locale`. For other calls it prints the English intent. Use `phrases/en.json` from `readback-labels` for more.

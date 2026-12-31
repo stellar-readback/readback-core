@@ -1,7 +1,10 @@
-// Tests the reusable conformance test kit (local issue 2).
-import { describe, expect, it } from "vitest";
+// Tests the reusable conformance test kit.
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { readbackAdapter } from "../../kit/readback-adapter.ts";
-import { formatConformanceReport, type ReaderAdapter, runConformance } from "../../kit/runner.ts";
+import { DEFAULT_CASES_DIR, formatConformanceReport, type ReaderAdapter, runConformance } from "../../kit/runner.ts";
 
 describe("conformance test kit", () => {
   it("passes all 23 public cases for Readback", async () => {
@@ -45,6 +48,19 @@ describe("conformance test kit", () => {
     expect(failed?.differences.length).toBeGreaterThan(0);
     expect(formatConformanceReport(report)).toContain("FAIL");
     expect(formatConformanceReport(report)).toContain("WRONG INTENT");
+  });
+
+  it("does not pass when nothing was compared", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "readback kit "));
+    onTestFinished(() => { rmSync(dir, { recursive: true, force: true }); });
+    cpSync(DEFAULT_CASES_DIR, dir, { recursive: true });
+    rmSync(join(dir, "cases"), { recursive: true });
+    mkdirSync(join(dir, "cases"));
+    await expect(runConformance(readbackAdapter, dir)).rejects.toThrow("No cases");
+
+    writeFileSync(join(dir, "cases", "empty.json"), JSON.stringify({ descriptors: [], expected: { operations: [] } }));
+    const report = await runConformance(readbackAdapter, dir);
+    expect(report).toMatchObject({ total: 1, pass: 0, fail: 1 });
   });
 
   it("reports not_supported when a reader omits an input kind", async () => {

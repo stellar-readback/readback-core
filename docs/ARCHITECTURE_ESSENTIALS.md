@@ -57,7 +57,7 @@ Every contribution updates `ROADMAP.md` of its repo in the same pull request.
 
 - One Wasm hash gives three files with the same name: `descriptors/`, `reviews/`, `specs/`
 - `auth` needs a source link, an `auth_notes` entry and evidence of the build
-- Only a person sets `reviewed`. All 19 files are drafts
+- Only a person sets `reviewed`. All 22 files are drafts
 - Labels are printable ASCII English. Translations are in `phrases/`, with the same keys and placeholders
 - After a data change: `npm run bundle` in labels, then `npm run labels` in web
 

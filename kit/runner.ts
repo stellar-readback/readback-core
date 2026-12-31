@@ -3,6 +3,7 @@
 // pass, fail, and not_supported for each case.
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { xdr } from "@stellar/stellar-sdk";
 import type { ContractInfo, InvocationView, ReasonCode, ReadContext, TokenMetadata } from "../src/index.ts";
 import { type Json, PUBLIC, val } from "../tests/helpers/build.ts";
@@ -228,7 +229,7 @@ function stableJson(value: unknown): string {
 
 const equalValue = (a: unknown, b: unknown): boolean => stableJson(a) === stableJson(b);
 
-export const DEFAULT_CASES_DIR = resolve(new URL("../tests/fixtures/public-cases", import.meta.url).pathname);
+export const DEFAULT_CASES_DIR = fileURLToPath(new URL("../tests/fixtures/public-cases", import.meta.url));
 
 /** Runs every conformance case in `casesDir` against `adapter`. */
 export async function runConformance(adapter: ReaderAdapter, casesDir = DEFAULT_CASES_DIR): Promise<ConformanceReport> {
@@ -283,6 +284,8 @@ export async function runConformance(adapter: ReaderAdapter, casesDir = DEFAULT_
     .filter((f) => f.endsWith(".json"))
     .map((f) => f.replace(/\.json$/, ""))
     .sort();
+
+  if (names.length === 0) throw new Error(`No cases in ${dir}`);
 
   const cases: CaseResult[] = [];
 
@@ -361,6 +364,9 @@ export async function runConformance(adapter: ReaderAdapter, casesDir = DEFAULT_
       });
     }
 
+    if (checks === 0 && unsupportedNote === undefined && differences.length === 0) {
+      differences.push({ subject: "case", expected: "at least one input to compare", actual: "nothing was compared" });
+    }
     const status: CaseStatus = differences.length > 0 ? "fail" : unsupportedNote !== undefined ? "not_supported" : "pass";
     cases.push({ name, status, checks, differences, ...(unsupportedNote === undefined ? {} : { note: unsupportedNote }) });
   }
