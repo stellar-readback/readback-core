@@ -259,7 +259,7 @@ Source: [`schema/review.schema.json`](https://github.com/stellar-readback/readba
 | `no_auth_note` | text or null |
 | `notes` | list of text |
 
-`source.evidence.kind` is `attestation`, `listed_by_project`, `not_proven` or `no_public_source`. With the last two, the check refuses `auth`.
+`source.evidence.kind` is `attestation`, `listed_by_project`, `reproduced_build`, `not_proven` or `no_public_source`. With the last two, the check refuses `auth`. With `reproduced_build`, `source.evidence.build` has the commit, the versions, the commands and the hash of the result ([D30](Decision.md#d30-a-repeated-build-is-evidence-for-auth)).
 
 ### 4.3 Phrase pack
 

@@ -299,10 +299,40 @@ Add it at the end, with the next free ID. Do not change the reason of an old ent
 
 ### D27 Watch `@stellar/stellar-sdk` and `axios` updates via Dependabot
 
-- **Date / status:** 2026-12-31, to be reviewed
-- **Decision:** Configure `.github/dependabot.yml` in `readback-core` for weekly npm and GitHub Actions update pull requests so new `@stellar/stellar-sdk` releases (including fixes for its pinned `axios` dependency) are surfaced automatically alongside GitHub security advisories.
+- **Date / status:** 2026-12-31, accepted by the project owner
+- **Decision:** Ignore major versions of `@types/node`, because the project supports Node.js 22. Configure `.github/dependabot.yml` in `readback-core` for weekly npm and GitHub Actions update pull requests so new `@stellar/stellar-sdk` releases (including fixes for its pinned `axios` dependency) are surfaced automatically alongside GitHub security advisories.
 - **Context:** `@stellar/stellar-sdk` pins `axios` to an exact version (`B13`). Core does not call `axios`, but every consumer of `stellar-readback` installs it, and core cannot override `axios` independently without risking SDK breakage.
 - **Other options:** Manual periodic checks of npm advisories, or overriding `axios` via npm `overrides` (which does not propagate cleanly to downstream consumers of a library).
 - **Why:** Dependabot requires no extra runtime or dev dependencies, keeps `.github/workflows/ci.yml` at `contents: read`, and opens reviewable pull requests whenever `@stellar/stellar-sdk` ships a version that updates `axios`.
 - **Cost:** Weekly dependency pull requests to review and merge.
 - **Reconsider when:** `@stellar/stellar-sdk` drops `axios` or unpins its version range.
+
+### D28 Read at most 200 contracts for each transaction
+
+- **Date / status:** 2026-12-31, accepted by the project owner
+- **Decision:** `maxContracts` is 200 if the application gives no other number. Each other call is raw, with the reason `too_many_contracts`.
+- **Context:** A permission with 200 contracts made 202 requests, one after the other (B8, CORE-18).
+- **Other options:** A lower limit, or no limit.
+- **Why:** A normal transaction calls only a few contracts. A limit stops a transaction that was made to cause many requests.
+- **Cost:** A very large transaction has calls with no explanation. The reason says so.
+- **Reconsider when:** A real transaction reaches the limit.
+
+### D29 The CLI holds a copy of the full English texts
+
+- **Date / status:** 2026-12-31, accepted by the project owner
+- **Decision:** `readback-cli/src/default-pack.ts` is a copy of `phrases/en.json` of `readback-labels`. Core keeps only the four intents that have a built-in rule.
+- **Context:** The CLI knew 5 sentences without `--locale`, and the labels repo has 24 intents (O4, CORE-23, CLI-16).
+- **Other options:** Publish `readback-labels` as an npm package, or continue with the small pack.
+- **Why:** The CLI works immediately after the installation, with no more packages.
+- **Cost:** After a change in `phrases/en.json`, a person must update the copy. CI of the CLI compares the two and fails if they are different.
+- **Reconsider when:** `readback-labels` becomes an npm package for a different reason.
+
+### D30 A repeated build is evidence for `auth`
+
+- **Date / status:** 2026-12-31, accepted by the project owner
+- **Decision:** A new evidence kind, `reproduced_build`, permits `auth` in a label file. The review file must have the commit, the versions, the commands and the hash of the result. The first use is `plant` of the KALE farm.
+- **Context:** The public source of the KALE farm gives the exact Wasm hash on mainnet, but no evidence kind could say that (LABELS-6).
+- **Other options:** Keep `not_proven`, and show these permissions as raw data.
+- **Why:** The same hash is stronger evidence than a list by the project. The facts are keys, not text, so `npm run check` can compare the hash and the commit.
+- **Cost:** The check cannot do the build. A false statement is possible until a person repeats it, so the file stays a draft.
+- **Reconsider when:** CI can repeat the builds.
