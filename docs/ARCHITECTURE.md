@@ -543,7 +543,7 @@ Each repo has one workflow, [`.github/workflows/ci.yml`](../.github/workflows/ci
 3. labels: also run `npm run check`, without `--online`.
 4. web: also install Chromium and run the browser tests.
 
-The workflow uses the newest `main` of core, not a fixed version. Thus a change in core can break the CI of a sibling. The CI of core does not run the tests of the siblings.
+The workflow uses the newest `main` of the other repos, not a fixed version. If a sibling has an open pull request from a branch with the same name, the workflow uses that branch. The CI of core also runs the tests of the siblings.
 
 To update the labels in the web app: run `npm run bundle` in `readback-labels`, then `npm run labels` in `readback-web`, then commit the changed `data/labels.json`.
 

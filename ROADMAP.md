@@ -302,6 +302,12 @@ Core comes first, because the CLI needs it from npm.
   - Owner: agent. Size: small.
   - Done when: Tests show a call with three actions, and the largest number in a sentence.
 
+- [x] **CORE-39: Test open pull requests of the four repos together**
+  - What: CI uses the branch of a sibling when it has an open pull request with the same branch name.
+  - Why: A change that needs four repos could not pass CI, because each one was tested with the old `main` of the others.
+  - Owner: agent. Size: small.
+  - Done when: The CI log shows the selected branch of each sibling, and a pull request from a fork uses `main`.
+
 - [ ] **CORE-25: Confirm the decisions that an agent made**
   - What: Read each entry with "to be reviewed" in `docs/Decision.md`. Confirm it, or ask for a change. Start with D25, the license, because a later change is difficult.
   - Why: No person has reviewed each of these decisions.
@@ -517,3 +523,4 @@ The questions are in [section 9 of the PRD](docs/PRD.md#9-open-product-questions
 | 2026-12-31 | CORE-18, CORE-23, CORE-29, CORE-33 | The project owner accepted the limit of 200 contracts (D28), the English texts in the CLI (D29), the roadmap warning in CI, and Dependabot without major versions of `@types/node` (D27) |
 | 2026-12-31 | [LABELS-6](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md) | The project owner accepted a repeated build as evidence for `auth` (D30) |
 | 2026-12-31 | CORE-36..38 | Explained path payments and offers (CORE-36), gave a network failure its own reason `contract_source_failed` (CORE-37), and corrected the largest unsigned number and the sentence with only the first action (CORE-38). Added D31. Removed old statements from section 8 of the PRD and added a second measurement |
+| 2026-12-31 | CORE-39 | CI selects the branch of each sibling. Corrected two old statements about the CI in `AGENTS.md` and `docs/ARCHITECTURE.md` |
