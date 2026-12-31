@@ -18,21 +18,23 @@ export function integerOf(value: xdr.ScVal): bigint | null {
 }
 
 const I64_MAX = (1n << 63n) - 1n;
+const U64_MAX = (1n << 64n) - 1n;
 const LARGEST: Partial<Record<xdr.ScVal["type"], bigint>> = {
-  scvU32: (1n << 32n) - 1n, scvI32: (1n << 31n) - 1n, scvU64: (1n << 64n) - 1n, scvI64: I64_MAX,
+  scvU32: (1n << 32n) - 1n, scvI32: (1n << 31n) - 1n, scvU64: U64_MAX, scvI64: I64_MAX,
   scvU128: (1n << 128n) - 1n, scvI128: (1n << 127n) - 1n,
 };
 
 /**
- * Says if a number is 0 or the largest one. The largest i64 also counts in a larger type, because a balance of a
- * Stellar asset cannot be larger. This is a fact about the number. It says nothing about the meaning of the field.
+ * Says if a number is 0 or the largest one. The largest i64 and the largest u64 also count in a larger type, because
+ * a balance of a Stellar asset cannot be larger, and applications use both to ask for "all". This is a fact about the number. It says nothing about the meaning of the field.
  */
 export function extremeOf(value: xdr.ScVal): { extreme?: "zero" | "largest" } {
   const integer = integerOf(value);
   if (integer === 0n) return { extreme: "zero" };
   const largest = LARGEST[value.type];
   if (largest === undefined) return {};
-  return integer === largest || (largest > I64_MAX && integer === I64_MAX) ? { extreme: "largest" } : {};
+  const smaller = [I64_MAX, U64_MAX].some((limit) => integer === limit && limit < largest);
+  return integer === largest || smaller ? { extreme: "largest" } : {};
 }
 
 /**

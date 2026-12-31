@@ -62,7 +62,7 @@ for (const { invocation } of view.operations) {
 
 ## Limits
 
-- Readback explains contract calls and five classic operations: payment, new account, trustline, account settings and account merge. For each other operation, it shows the contents and says that it does not explain them.
+- Readback explains contract calls and these classic operations: payment, path payment, offer, new account, trustline, account settings and account merge. For each other operation, it shows the contents and says that it does not explain them.
 - An RPC server gives only the current state of a contract. For a transaction that already ran, Readback shows the raw call if the contract changed in a later ledger. If it changed in the same ledger, the order is not known, and Readback uses the current state.
 - The data that a wallet signs is the same for "address V2" and for "address with delegates" permissions. `readAuthPreimage` gives `address_v2` for both.
 - A transaction with thousands of levels of nested values can be refused.

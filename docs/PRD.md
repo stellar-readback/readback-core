@@ -118,7 +118,7 @@ Status words:
 
 | # | Readback must | Status |
 |---|---|---|
-| R25 | Give label files for mainnet contracts, each with a review file and the stored interface | Built: 14 files. All are drafts |
+| R25 | Give label files for mainnet contracts, each with a review file and the stored interface | Built: 19 files. All are drafts |
 | R26 | Have each label file compared with the source code by a person who did not write it | Planned. No file is reviewed. First issues: [1](https://github.com/stellar-readback/readback-labels/issues/1), [2](https://github.com/stellar-readback/readback-labels/issues/2), [3](https://github.com/stellar-readback/readback-labels/issues/3) |
 | R27 | Test label files with recorded mainnet transactions | Planned: [labels issue 6](https://github.com/stellar-readback/readback-labels/issues/6). Tests now use sample values |
 | R28 | Tell the reader when the labels are a draft | Built. Both apps say it for each described call. Question 2 is still open: hide or mark a draft |
@@ -182,9 +182,9 @@ Facts that we can count now:
 | Measure | Now | Goal |
 |---|---|---|
 | Public test cases of the draft standard that agree with core | 23 of 23 | All, after each change of the standard |
-| Label files with status `reviewed` | 0 of 14 | All |
+| Label files with status `reviewed` | 0 of 19 | All |
 | Phrase packs with `reviewed: true` | 0 of 3 | All |
-| Label files with a recorded mainnet transaction as a test | 9 of 14 (5 noted in `reviews/` with no recent direct call) | All for which a transaction exists |
+| Label files with a recorded mainnet transaction as a test | 14 of 19 (5 noted in `reviews/` with no recent direct call) | All for which a transaction exists |
 | Real mainnet contract calls explained (pre-sign, current state) | 438 of 634 (69.1%), across 3 of 19 unique contracts (2026-12-31 sample) | Higher as more label files are added |
 | Historical mainnet calls hitting `state_changed_since` (B4) | 452 of 634 (71.3%); 433 of 438 explained calls lost (2026-12-31 sample) | Measured; wording clarified in CORE-10 |
 | Known cases of a wrong explanation | No wrong value. Section 10 lists explanations that can mislead | None open. Each one gets a test |
@@ -197,6 +197,15 @@ Facts that we can count now:
   1. **Current-state pass (no `asOfLedger`, simulating pre-sign wallet reading):** **438 of 634 (69.1%)** described — **434** via the 14 label files and **4** via built-in Stellar Asset Contract rules — covering **3 of 19** unique contracts. **196 of 634 (30.9%)** returned raw, all with `ReasonCode` `no_descriptor` (0 for every other reason code).
   2. **Historical pass (`asOfLedger = tx.ledger`, measuring B4 on executed transactions):** **452 of 634 (71.3%)** returned `state_changed_since` (including **433 of the 438** calls that were explained in current-state mode, i.e., **98.9%** of explained calls), **177 of 634 (27.9%)** returned `no_descriptor`, and **5 of 634 (0.8%)** remained described. Active contracts update their instance storage frequently, bumping `lastModifiedLedgerSeq` on the full contract instance entry.
 
+### Second measurement (2026-12-31)
+
+- **Sample:** each transaction in 24 mainnet ledgers across one day (66275727 to 66290677), failed transactions included: 1,680 contract calls and 12,611 classic operations. The same data was read before and after a change.
+- **Contract calls with an explanation for each value:** 742 (44.2%) before, 1,015 (60.4%) after. 475 more (28.3%) are explained in part.
+- **Without the KALE farm contract:** 4 of 471 before, 277 of 471 (58.8%) after. 246 of these are harvests through a KALE helper contract. Without that helper and one more KALE helper that has no label file: 4 of 123 before, 31 of 123 (25.2%) after.
+- **Classic operations:** 2,099 (16.6%) before, 12,472 (98.9%) after, from path payments and offers.
+- **Check:** 52 path payments and offers from the sample have the same accounts, assets, amounts, prices and offer IDs in Horizon.
+- **Limit:** one day only. A few busy contracts have a large effect on the numbers.
+
 Facts that we cannot measure yet:
 
 - Do people understand the sentence? This needs tests with people who do not know blockchains.
@@ -206,12 +215,11 @@ Do not put a number here without its source.
 
 ## 8. Current limits
 
-- **Contract calls only.** Payments and other classic operations show raw contents and a note.
+- **Some classic operations are raw.** Claimable balances, sponsorship, clawback, trustline flags, account data and liquidity pool deposits show raw contents and a note.
 - **Contract creation and code upload** show raw contents and a note.
-- **Fee, memo and time limits are not in the result.** `TransactionView` has the source, the account that pays the fee, and the operations. The SEP leaves the other fields to the wallet.
-- **Few contracts.** There are 14 label files. A call to another contract is raw, unless it is one of the four functions of a Stellar asset.
+- **Few contracts.** There are 19 label files. A call to another contract is raw, unless it is one of the four functions of a Stellar asset.
 - **Upgrades remove the explanation.** A label file fits one Wasm hash. After an upgrade, the call is raw until somebody writes a new file.
-- **Permissions are often raw.** 6 of the 14 files set no `auth`, because the proof about the source is missing.
+- **Permissions are often raw.** 10 of the 19 files set no `auth`, because the proof about the source is missing.
 - **A label can show only a part of a value.** If a label shows one member of a struct or a tuple, no count says that other members have no label. They are in the raw call. This can hide a receiver from a person who reads only the labels.
 - **Most token names are marked as unverified.** This is true for each token that is not a Stellar asset, because the apps pass no token list (R10).
 - **The CLI knows only 5 English sentences** without `--locale`. For other calls it prints the English intent. Use `phrases/en.json` from `readback-labels` for more.

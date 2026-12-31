@@ -125,7 +125,7 @@ class Reader {
           : new ReadbackError("aborted", "Reading was cancelled.", { cause: error });
       }
       for (const id of allowed) {
-        this.contracts.set(id, Promise.resolve({ kind: "unresolved", reason: "contract_unresolved" }));
+        this.contracts.set(id, Promise.resolve({ kind: "unresolved", reason: "contract_source_failed" }));
       }
     }
   }
@@ -143,7 +143,7 @@ class Reader {
             ? error
             : new ReadbackError("aborted", "Reading was cancelled.", { cause: error });
         }
-        return { kind: "unresolved", reason: "contract_unresolved" };
+        return { kind: "unresolved", reason: "contract_source_failed" };
       }
       throwIfAborted(this.ctx.signal);
       return this.toResolved(contract, info);

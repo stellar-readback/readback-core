@@ -56,6 +56,8 @@ export type ReasonCode =
   | "invalid_descriptor"
   | "descriptor_source_failed"
   | "contract_unresolved"
+  /** The network server gave an error or no answer. This says nothing about the contract. */
+  | "contract_source_failed"
   | "state_changed_since"
   | "spec_missing"
   | "argument_mismatch"
@@ -183,7 +185,7 @@ export interface OperationView {
   type: string;
   source: string | null;
   invocation?: InvocationView;
-  /** Structured explanation for supported classic operations (payment, createAccount, changeTrust, setOptions, accountMerge). */
+  /** Structured explanation for supported classic operations (see `src/operations/`). */
   explanation?: ExplainedOperation;
   auth: AuthEntryView[];
   /** Set for an operation that Readback does not explain. */

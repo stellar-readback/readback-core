@@ -19,6 +19,8 @@ describe("an amount in a call", () => {
     ["one less than the largest i128", 2n ** 127n - 2n, undefined],
     ["the largest i64", I64_MAX, "largest"],
     ["one more than the largest i64", I64_MAX + 1n, undefined],
+    ["the largest u64, which lending pools use for \"all\"", 2n ** 64n - 1n, "largest"],
+    ["one less than the largest u64", 2n ** 64n - 2n, undefined],
   ])("%s", async (_name, amount, expected) => {
     expect(await amountOf(amount)).toBe(expected);
   });
