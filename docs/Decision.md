@@ -326,3 +326,13 @@ Add it at the end, with the next free ID. Do not change the reason of an old ent
 - **Why:** The CLI works immediately after the installation, with no more packages.
 - **Cost:** After a change in `phrases/en.json`, a person must update the copy. CI of the CLI compares the two and fails if they are different.
 - **Reconsider when:** `readback-labels` becomes an npm package for a different reason.
+
+### D30 A repeated build is evidence for `auth`
+
+- **Date / status:** 2026-12-31, accepted by the project owner
+- **Decision:** A new evidence kind, `reproduced_build`, permits `auth` in a label file. The review file must have the commit, the versions, the commands and the hash of the result. The first use is `plant` of the KALE farm.
+- **Context:** The public source of the KALE farm gives the exact Wasm hash on mainnet, but no evidence kind could say that (LABELS-6).
+- **Other options:** Keep `not_proven`, and show these permissions as raw data.
+- **Why:** The same hash is stronger evidence than a list by the project. The facts are keys, not text, so `npm run check` can compare the hash and the commit.
+- **Cost:** The check cannot do the build. A false statement is possible until a person repeats it, so the file stays a draft.
+- **Reconsider when:** CI can repeat the builds.
