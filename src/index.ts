@@ -4,10 +4,11 @@ export { parseDescriptor, validateDescriptor, validateStructure } from "./descri
 export { formatAmount, formatDuration, formatPercent, formatTimestamp } from "./formats.ts";
 export type {
   AccountChange, AccountFlag, AccountMergeView, AccountRef, AssetView, ChangeTrustView, ClassicAmount,
-  CreateAccountView, ExplainedOperation, OperationReason, OperationResult, PaymentView, SetOptionsView,
+  CreateAccountView, CreatePassiveSellOfferView, ExplainedOperation, ManageBuyOfferView, ManageSellOfferView, OfferPrice,
+  OperationReason, OperationResult, PathPaymentStrictReceiveView, PathPaymentStrictSendView, PaymentView, SetOptionsView,
   TrustLimit, TrustLineView,
 } from "./operations/index.ts";
-export { en, type PhrasePack, sentenceParts, toSentence } from "./phrases.ts";
+export { en, type PhraseIntent, type PhrasePack, sentenceParts, toSentence } from "./phrases.ts";
 export { readAuthPreimage, readInvocation, readTransaction } from "./read.ts";
 export { assetContractId } from "./sac.ts";
 export type { SignerKeyView } from "./signers.ts";

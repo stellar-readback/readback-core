@@ -15,19 +15,11 @@ it("records the SEP commit", () => {
 
 describe("operations", () => {
   it("an explained classic payment has explanation and raw, and an unexplained classic operation has a note and raw", async () => {
-    const sellOffer: Json = {
+    const manageData: Json = {
       source_account: null,
-      body: {
-        manage_sell_offer: {
-          selling: "native",
-          buying: { credit_alphanum4: { asset_code: "USDC", issuer: BOB } },
-          amount: "10000000",
-          price: { n: 1, d: 2 },
-          offer_id: "0",
-        },
-      },
+      body: { manage_data: { data_name: "note", data_value: null } },
     };
-    const view = await readTransaction(envelope([paymentOp(BOB, "10000000"), sellOffer]), context());
+    const view = await readTransaction(envelope([paymentOp(BOB, "10000000"), manageData]), context());
     expect(view.source).toBe(ALICE);
     expect(view.feeSource).toBeUndefined();
     expect(view.operations).toHaveLength(2);

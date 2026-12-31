@@ -1,15 +1,25 @@
 import type { InvocationView, Line, ReasonCode } from "./types.ts";
 
+export interface PhraseIntent {
+  title: string;
+  /** "{Label}" is the place of a field. */
+  sentence?: string;
+  /** Text that repeats after `sentence`, for 2, 3 and so on, while the call has these fields. "#" is the number. */
+  more?: string;
+}
+
 export interface PhrasePack {
   locale: string;
   name: string;
   /** True only when a person who knows the language checked the pack. */
   reviewed: boolean;
   /** Key: the English intent. */
-  intents: Record<string, { title: string; sentence?: string }>;
+  intents: Record<string, PhraseIntent>;
   /** Key: the English label. */
   labels: Record<string, string>;
   reasons: Record<ReasonCode, string>;
+  /** Replaces the digits of the largest possible amount in a sentence. The fields always keep the exact number. */
+  largest?: string;
 }
 
 const same = (...labels: string[]): Record<string, string> => Object.fromEntries(labels.map((l) => [l, l]));
@@ -18,6 +28,7 @@ export const en: PhrasePack = {
   locale: "en",
   name: "English",
   reviewed: false,
+  largest: "the largest possible amount of",
   intents: {
     "Send tokens": { title: "Send tokens", sentence: "Send {Amount} to {Recipient}" },
     "Approve token spending": {
@@ -36,6 +47,7 @@ export const en: PhrasePack = {
     invalid_descriptor: "The label file for this call has errors, so it is not used.",
     descriptor_source_failed: "The label source did not answer, so this call cannot be explained.",
     contract_unresolved: "The code of this contract could not be found, so the call cannot be explained.",
+    contract_source_failed: "The network server gave no usable answer, so the code of this contract is not known.",
     state_changed_since: "The data of this contract changed after the transaction, and its code may have changed too.",
     spec_missing: "The contract does not publish a readable interface, so its label file cannot be checked.",
     argument_mismatch: "The values in this call do not fit the label file.",
@@ -67,10 +79,31 @@ export function sentenceParts(view: InvocationView, pack: PhrasePack): (string |
   if (!view.described) return [lookup(pack.reasons, view.reason) ?? view.reasonText];
   const phrase = lookup(pack.intents, view.intent);
   if (!phrase) return [view.intent];
-  if (!phrase.sentence) return [phrase.title];
+  const parts = phrase.sentence ? fillTemplate(phrase.sentence, view, pack.largest) : null;
+  if (!parts) return [phrase.title];
+  // Without a numbered field, the text would repeat for ever.
+  if (!phrase.more || !/\{[^{}]*#[^{}]*\}/.test(phrase.more)) return parts;
+  for (let n = 2; ; n += 1) {
+    const next = fillTemplate(phrase.more.replaceAll("#", String(n)), view, pack.largest);
+    if (!next) return parts;
+    parts.push(...next);
+  }
+}
+
+/** The largest possible amount is a request for "all", or "no limit". Its digits look like a real amount in a sentence. */
+function lineParts(line: Line, largest: string | undefined): (string | Line)[] {
+  const token = line.value.indexOf(" ");
+  if (line.extreme !== "largest" || largest === undefined || token < 0) return [line];
+  return [`${largest} `, { ...line, value: line.value.slice(token + 1) }];
+}
+
+/** A template with its fields filled in, or null when the call does not have one of the fields. */
+function fillTemplate(
+  template: string, view: Extract<InvocationView, { described: true }>, largest: string | undefined,
+): (string | Line)[] | null {
   const parts: (string | Line)[] = [];
   // One pass over the template. A value is never read again, so it cannot add a placeholder.
-  for (const piece of phrase.sentence.split(/(\{[^{}]*\})/)) {
+  for (const piece of template.split(/(\{[^{}]*\})/)) {
     if (!/^\{[^{}]*\}$/.test(piece)) {
       if (piece !== "") parts.push(piece);
       continue;
@@ -78,7 +111,7 @@ export function sentenceParts(view: InvocationView, pack: PhrasePack): (string |
     const name = piece.slice(1, -1);
     const line = view.fields.find((f) => f.label === name);
     if (line) {
-      parts.push(line);
+      parts.push(...lineParts(line, largest));
       if (line.unverified && line.tokenContract !== undefined) {
         parts.push(` (unverified, ${shortContract(line.tokenContract)})`);
       }
@@ -88,7 +121,7 @@ export function sentenceParts(view: InvocationView, pack: PhrasePack): (string |
       parts.push(view.assetLabel);
       continue;
     }
-    return [phrase.title];
+    return null;
   }
   return parts;
 }

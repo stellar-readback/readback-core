@@ -336,3 +336,12 @@ Add it at the end, with the next free ID. Do not change the reason of an old ent
 - **Why:** The same hash is stronger evidence than a list by the project. The facts are keys, not text, so `npm run check` can compare the hash and the commit.
 - **Cost:** The check cannot do the build. A false statement is possible until a person repeats it, so the file stays a draft.
 - **Reconsider when:** CI can repeat the builds.
+
+### D31 An application shows an operation type that it does not know as raw contents
+
+- **Date / status:** 2026-12-31, draft
+- **Decision:** The CLI and the web page have a default case for a classic operation that core explains and they do not know. They show the raw contents and say that they do not explain it.
+- **Context:** Before, a new operation type in core stopped the type check of both applications, so a pull request for one type could not pass CI.
+- **Why:** Contributors can add one type in core first, and the text in the applications later. The reader never sees an empty result.
+- **Cost:** The compiler no longer shows each place that needs text for a new type.
+- **Reconsider when:** The four repos have one release process.

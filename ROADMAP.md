@@ -284,6 +284,24 @@ People check the labels and the words, and the tests cover more cases.
 
 Core comes first, because the CLI needs it from npm.
 
+- [x] **CORE-36: Explain path payments and offers**
+  - What: Explain the two path payments and the three offer operations.
+  - Why: They are 82% of the classic operations in a sample of one day.
+  - Owner: agent. Size: medium.
+  - Done when: Each type has tests, and a value that the ledger cannot accept stays raw.
+
+- [x] **CORE-37: A network failure has its own reason**
+  - What: Add `contract_source_failed`.
+  - Why: The old text said that the code of the contract could not be found, which was not known.
+  - Owner: agent. Size: small.
+  - Done when: A failed request and an answer that cannot be used give the new reason, and the three phrase packs have it.
+
+- [x] **CORE-38: Show all actions, and the largest amount in words**
+  - What: Repeat a part of a sentence for each action, and mark the largest unsigned 64-bit number.
+  - Why: A loan was only in the list below the sentence, and "all" looked like a real amount.
+  - Owner: agent. Size: small.
+  - Done when: Tests show a call with three actions, and the largest number in a sentence.
+
 - [ ] **CORE-25: Confirm the decisions that an agent made**
   - What: Read each entry with "to be reviewed" in `docs/Decision.md`. Confirm it, or ask for a change. Start with D25, the license, because a later change is difficult.
   - Why: No person has reviewed each of these decisions.
@@ -498,3 +516,4 @@ The questions are in [section 9 of the PRD](docs/PRD.md#9-open-product-questions
 | 2026-12-31 | CORE-18, CORE-33 | Corrected CORE-18: one ledger entry that cannot be read, or code with a different hash, removed the explanation of each call in the transaction. Now it affects only its own contract. CORE-33: the check now runs in all four repos |
 | 2026-12-31 | CORE-18, CORE-23, CORE-29, CORE-33 | The project owner accepted the limit of 200 contracts (D28), the English texts in the CLI (D29), the roadmap warning in CI, and Dependabot without major versions of `@types/node` (D27) |
 | 2026-12-31 | [LABELS-6](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md) | The project owner accepted a repeated build as evidence for `auth` (D30) |
+| 2026-12-31 | CORE-36..38 | Explained path payments and offers (CORE-36), gave a network failure its own reason `contract_source_failed` (CORE-37), and corrected the largest unsigned number and the sentence with only the first action (CORE-38). Added D31. Removed old statements from section 8 of the PRD and added a second measurement |

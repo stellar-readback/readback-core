@@ -435,7 +435,7 @@ describe("batching, contract limits, and cancellation (CORE-18)", () => {
       { networkPassphrase: PUBLIC, resolver: resolver(), descriptors: { find: async () => null } },
     );
     expect(view.operations.map(({ invocation }) => invocation?.described === false && invocation.reason))
-      .toEqual(["no_descriptor", "contract_unresolved"]);
+      .toEqual(["no_descriptor", "contract_source_failed"]);
   });
 
   it("cancels cleanly with ReadbackError('aborted') when AbortSignal is aborted", async () => {

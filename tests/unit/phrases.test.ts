@@ -4,7 +4,7 @@ import { en, type InvocationView, type Line, type PhrasePack, type ReasonCode, s
 import { ALICE, TOKEN, USDC } from "../helpers/build.ts";
 
 const REASONS: ReasonCode[] = [
-  "no_descriptor", "invalid_descriptor", "descriptor_source_failed", "contract_unresolved", "state_changed_since", "spec_missing",
+  "no_descriptor", "invalid_descriptor", "descriptor_source_failed", "contract_unresolved", "contract_source_failed", "state_changed_since", "spec_missing",
   "argument_mismatch", "decimals_disagree", "bad_symbol", "bad_timestamp", "enum_unlisted", "asset_mismatch",
   "sac_function_not_covered", "no_auth_path", "not_authorizer", "legacy_root_not_described", "legacy_preimage",
   "unsupported_credentials", "too_many_contracts",
@@ -21,6 +21,47 @@ const view = (fields: Record<string, string> = { Amount: "5 XLM", Recipient: "GB
   fields: Object.entries(fields).map(([label, value]): Line => ({ label, value })),
 });
 const SENTENCE = "Send {Amount} to {Recipient}";
+
+describe("a sentence that repeats for each action", () => {
+  const actions = (more?: string): PhrasePack => ({
+    ...pack(), intents: { "Send tokens": { title: "Title", sentence: "Action 1: {Action 1} {Amount 1}", ...(more === undefined ? {} : { more }) } },
+  });
+  const MORE = ". Action #: {Action #} {Amount #}";
+  const three = { "Action 1": "Supply", "Amount 1": "8 USDC", "Action 2": "Supply", "Amount 2": "42 XLM", "Action 3": "Borrow", "Amount 3": "10 EURC" };
+
+  it("shows each action, so that a loan is not only in the list below", () => {
+    expect(toSentence(view(three), actions(MORE))).toBe("Action 1: Supply 8 USDC. Action 2: Supply 42 XLM. Action 3: Borrow 10 EURC");
+  });
+
+  it("stops after the last action, and works without `more`", () => {
+    expect(toSentence(view({ "Action 1": "Supply", "Amount 1": "8 USDC" }), actions(MORE))).toBe("Action 1: Supply 8 USDC");
+    expect(toSentence(view(three), actions())).toBe("Action 1: Supply 8 USDC");
+  });
+
+  it("does not read a value as a template", () => {
+    expect(toSentence(view({ ...three, "Amount 2": "{Action 1} #" }), actions(MORE))).toContain("Action 2: Supply {Action 1} #. Action 3");
+  });
+
+  it("stops when a template has no field and no number", () => {
+    expect(toSentence(view(three), actions(" and more"))).toBe("Action 1: Supply 8 USDC");
+  });
+});
+
+describe("the largest possible amount in a sentence", () => {
+  const largest = (value: string): InvocationView => ({
+    contract: "C", functionName: "f", raw: [], described: true, intent: "Send tokens", omitted: 0,
+    fields: [{ label: "Amount", value, extreme: "largest" }, { label: "Recipient", value: "GB" }],
+  });
+
+  it("has words in place of the digits, and keeps the name of the token", () => {
+    expect(toSentence(largest("1844674407370.9551615 XLM"), { ...pack(SENTENCE), largest: "all possible" })).toBe("Send all possible XLM to GB");
+  });
+
+  it("keeps the digits when the pack has no words for it, or when there is no token name", () => {
+    expect(toSentence(largest("9 XLM"), pack(SENTENCE))).toBe("Send 9 XLM to GB");
+    expect(toSentence(largest("9"), { ...pack(SENTENCE), largest: "all possible" })).toBe("Send 9 to GB");
+  });
+});
 
 describe("toSentence", () => {
   it("fills the placeholders", () => {

@@ -19,3 +19,7 @@
 - Kept only the four built-in Stellar asset intents in `en.intents` (removed `"Swap tokens"`).
 - Added packed tarball verification (`npm run test:package`) and sibling CI checks.
 - One bad ledger entry from the RPC server affects only its own contract, and not the full batch.
+- Explains path payments and offers: `pathPaymentStrictSend`, `pathPaymentStrictReceive`, `manageSellOffer`, `manageBuyOffer` and `createPassiveSellOffer`.
+- `contract_source_failed`: a network failure no longer says that the code of the contract could not be found. A label source and a phrase pack need this new reason.
+- The largest 64-bit unsigned number has `extreme: "largest"`, because lending pools use it to ask for "all". `PhrasePack.largest` replaces its digits in a sentence.
+- `more` in a phrase repeats for each action, so the sentence of a lending pool call shows all actions, not only the first one.

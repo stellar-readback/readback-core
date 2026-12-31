@@ -48,7 +48,7 @@ This repo is one npm package, `stellar-readback`. It also holds the documents fo
 │   ├── phrases.ts             Sentences and the small English pack
 │   ├── json.ts                Strict JSON parser
 │   ├── rpc.ts                 Second entry. The only file that uses the network
-│   ├── operations/            Classic operation explainers (`payment`, `createAccount`, `changeTrust`, `setOptions`, `accountMerge`)
+│   ├── operations/            Classic operation explainers (payments, path payments, offers, new accounts, trustlines, settings, merges)
 │   ├── conditions.ts          Transaction fee, memo, time/ledger/sequence preconditions and extra signers
 │   ├── signers.ts             All four Stellar signer key types (G, T, X, P)
 │   ├── delegates.ts           Delegate account trees on `address_with_delegates` permissions
