@@ -26,7 +26,6 @@ export const en: PhrasePack = {
     },
     "Burn tokens": { title: "Burn tokens", sentence: "Destroy {Amount} from {From}" },
     "Add trustline": { title: "Add trustline", sentence: "Let {Account} hold {Asset}" },
-    "Swap tokens": { title: "Swap tokens", sentence: "Swap {You pay} for at least {Min. received}" },
   },
   labels: same(
     "Amount", "Recipient", "From", "Spender", "Allowance", "Expires (ledger)", "Owner", "Account", "Asset",
@@ -51,6 +50,7 @@ export const en: PhrasePack = {
     legacy_root_not_described: "The first call of this permission is not explained, so the calls below it are not explained.",
     legacy_preimage: "This is an old type of permission that does not name the account, so it is not explained.",
     unsupported_credentials: "Readback does not know this type of permission.",
+    too_many_contracts: "This transaction calls more contracts than Readback reads at once, so this call is shown raw.",
   },
 };
 

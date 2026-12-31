@@ -1,8 +1,12 @@
 # Test of the packed file
 
-Scaffold for CORE-27. There is nothing here yet. Task: [ROADMAP.md](../../ROADMAP.md#m4-release).
+`pack.mjs` runs `npm pack`, installs the generated tarball into an empty temporary directory, and verifies that both public entry points (`stellar-readback` and `stellar-readback/rpc`) import cleanly with their expected exports.
 
-What belongs here: a test that runs `npm pack`, installs the file in an empty folder and imports `stellar-readback` and `stellar-readback/rpc`.
+Run after `npm run build`:
 
-- It is not a unit or integration test, because it needs an installation from npm. It gets its own script in `package.json`.
-- It must fail if one of the two entry points cannot be imported.
+```bash
+node tests/package/pack.mjs
+```
+
+- It is separate from the Vitest unit and integration suites because it installs the packed tarball with `npm install`.
+- It exits non-zero if either entry point or its expected exports cannot be imported.

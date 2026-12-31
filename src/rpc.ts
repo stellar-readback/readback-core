@@ -17,28 +17,43 @@ export interface RpcOptions {
   curatedTokens?: readonly CuratedToken[];
   /** For tests or a special connection. */
   fetch?: typeof globalThis.fetch;
+  /** Cancels in-flight RPC requests when aborted, throwing ReadbackError with code "aborted". */
+  signal?: AbortSignal;
 }
 
+type RequestOptions = Pick<RpcOptions, "rpcUrl" | "fetch" | "signal">;
+
 const TIMEOUT_MS = 15_000;
+/** Maximum ledger keys per getLedgerEntries batch request. */
+const BATCH_SIZE = 200;
 /** An account of zeros. A simulation needs a source account, but the account does not have to exist. */
 const NOBODY = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 
-/** One JSON-RPC request. It throws `ReadbackError` with the code `rpc_error`. */
+function checkAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new ReadbackError("aborted", "Reading was cancelled.", { cause: signal.reason });
+}
+
+/** One JSON-RPC request. It throws `ReadbackError` with the code `rpc_error`, or `aborted` if cancelled. */
 export async function rpcRequest(
-  options: Pick<RpcOptions, "rpcUrl" | "fetch">, method: string, params: object,
+  options: RequestOptions, method: string, params: object,
 ): Promise<unknown> {
+  checkAborted(options.signal);
   const send = options.fetch ?? globalThis.fetch;
+  const signal = options.signal
+    ? AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), options.signal])
+    : AbortSignal.timeout(TIMEOUT_MS);
   let body: unknown;
   try {
     const response = await send(options.rpcUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal,
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     body = await response.json();
   } catch (cause) {
+    if (options.signal?.aborted) throw new ReadbackError("aborted", "Reading was cancelled.", { cause });
     throw new ReadbackError("rpc_error", `The RPC server did not give a usable answer to ${method}.`, { cause });
   }
   if (typeof body !== "object" || body === null || !("result" in body)) {
@@ -57,7 +72,7 @@ export type Lookup =
   | { status: "not_found" };
 
 /** Finds a transaction that already ran. RPC servers keep only some days of history. */
-export async function findTransaction(options: Pick<RpcOptions, "rpcUrl" | "fetch">, hash: string): Promise<Lookup> {
+export async function findTransaction(options: RequestOptions, hash: string): Promise<Lookup> {
   if (!/^[0-9a-f]{64}$/i.test(hash)) throw new ReadbackError("bad_hash", "A transaction hash has 64 hex characters.");
   const result = await rpcRequest(options, "getTransaction", { hash: hash.toLowerCase() }) as {
     status?: unknown; envelopeXdr?: unknown; ledger?: unknown;
@@ -66,19 +81,31 @@ export async function findTransaction(options: Pick<RpcOptions, "rpcUrl" | "fetc
   return { status: "found", envelopeXdr: result.envelopeXdr, ledger: result.ledger, successful: result.status === "SUCCESS" };
 }
 
-async function ledgerEntry(options: Pick<RpcOptions, "rpcUrl" | "fetch">, key: xdr.LedgerKey): Promise<LedgerEntry | null> {
+/** Fetches multiple ledger entries in batched `getLedgerEntries` requests (up to 200 keys per request). */
+async function ledgerEntries(options: RequestOptions, keys: xdr.LedgerKey[]): Promise<Map<string, LedgerEntry>> {
+  const unique = [...new Set(keys.map((key) => key.toXdr("base64")))];
+  const entries = new Map<string, LedgerEntry>();
+  for (let i = 0; i < unique.length; i += BATCH_SIZE) {
+    checkAborted(options.signal);
+    const chunk = unique.slice(i, i + BATCH_SIZE);
+    const result = await rpcRequest(options, "getLedgerEntries", { keys: chunk }) as {
+      entries?: { key: string; xdr: string; lastModifiedLedgerSeq: number }[] | null;
+    } | null;
+    for (const found of result?.entries ?? []) {
+      const data = xdr.LedgerEntryData.fromXdr(found.xdr, "base64") as xdr.LedgerEntryData;
+      entries.set(found.key, { data, changedAt: Number(found.lastModifiedLedgerSeq) });
+    }
+  }
+  return entries;
+}
+
+async function ledgerEntry(options: RequestOptions, key: xdr.LedgerKey): Promise<LedgerEntry | null> {
   const wanted = key.toXdr("base64");
-  const result = await rpcRequest(options, "getLedgerEntries", { keys: [wanted] }) as {
-    entries?: { key: string; xdr: string; lastModifiedLedgerSeq: number }[] | null;
-  } | null;
-  const found = result?.entries?.find((e) => e.key === wanted);
-  if (!found) return null;
-  const data = xdr.LedgerEntryData.fromXdr(found.xdr, "base64") as xdr.LedgerEntryData;
-  return { data, changedAt: Number(found.lastModifiedLedgerSeq) };
+  return (await ledgerEntries(options, [key])).get(wanted) ?? null;
 }
 
 /** Reads the network passphrase that the RPC server serves. */
-export async function fetchNetworkPassphrase(options: Pick<RpcOptions, "rpcUrl" | "fetch">): Promise<string> {
+export async function fetchNetworkPassphrase(options: RequestOptions): Promise<string> {
   const result = await rpcRequest(options, "getNetwork", {}) as { passphrase?: unknown } | null;
   if (typeof result?.passphrase !== "string" || result.passphrase.length === 0) {
     throw new ReadbackError("rpc_error", "The RPC server did not return a network passphrase.");
@@ -86,10 +113,20 @@ export async function fetchNetworkPassphrase(options: Pick<RpcOptions, "rpcUrl" 
   return result.passphrase;
 }
 
-/** The contract code with a Wasm hash, or null when the network does not have it. */
-export async function fetchWasm(options: Pick<RpcOptions, "rpcUrl" | "fetch">, hash: string): Promise<Uint8Array | null> {
-  const key = xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: xdr.Hash.fromXdr(hash, "hex") as xdr.Hash }));
-  const found = await ledgerEntry(options, key);
+/** Reads the latest ledger sequence number from the RPC server. */
+export async function fetchLatestLedger(options: RequestOptions): Promise<number> {
+  const result = await rpcRequest(options, "getLatestLedger", {}) as { sequence?: unknown } | null;
+  if (typeof result?.sequence !== "number" || !Number.isInteger(result.sequence) || result.sequence <= 0) {
+    throw new ReadbackError("rpc_error", "The RPC server did not return a latest ledger sequence.");
+  }
+  return result.sequence;
+}
+
+function contractCodeKey(hash: string): xdr.LedgerKey {
+  return xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: xdr.Hash.fromXdr(hash, "hex") as xdr.Hash }));
+}
+
+function verifiedWasm(found: LedgerEntry | undefined, hash: string): Uint8Array | null {
   if (found?.data.type !== "contractCode") return null;
   const { code } = found.data.contractCode;
   if (wasmHash(code) !== hash.toLowerCase()) {
@@ -98,63 +135,135 @@ export async function fetchWasm(options: Pick<RpcOptions, "rpcUrl" | "fetch">, h
   return code;
 }
 
+/** The contract code with a Wasm hash, or null when the network does not have it. */
+export async function fetchWasm(options: RequestOptions, hash: string): Promise<Uint8Array | null> {
+  const found = await ledgerEntry(options, contractCodeKey(hash));
+  return verifiedWasm(found ?? undefined, hash);
+}
+
 /** Reads contracts and tokens from a Stellar RPC server. It sends contract IDs and ledger keys only. */
 export function createRpcResolver(options: RpcOptions): Resolver {
   const specs = new Map<string, Promise<xdr.ScSpecEntry[] | null>>(); // a Wasm hash never changes its content
   const curated = new Map((options.curatedTokens ?? []).map((t) => [t.contract, t]));
 
-  const contractData = async (contract: xdr.ScAddress, key: xdr.ScVal): Promise<{ value: xdr.ScVal; changedAt: number } | null> => {
-    const found = await ledgerEntry(options, xdr.LedgerKey.contractData(
-      new xdr.LedgerKeyContractData({ contract, key, durability: xdr.ContractDataDurability.persistent }),
-    ));
-    return found?.data.type === "contractData" ? { value: found.data.contractData.val, changedAt: found.changedAt } : null;
-  };
+  const instanceKey = (address: xdr.ScAddress, key: xdr.ScVal): xdr.LedgerKey =>
+    xdr.LedgerKey.contractData(
+      new xdr.LedgerKeyContractData({ contract: address, key, durability: xdr.ContractDataDurability.persistent }),
+    );
 
   // `NaN` and a missing sequence count as "changed", because the age is then not known.
   const changedSince = (changedAt: number): boolean =>
     options.asOfLedger !== undefined && !(changedAt <= options.asOfLedger);
 
-  const specOf = (hash: xdr.Hash): Promise<xdr.ScSpecEntry[] | null> => {
-    const id = hash.toXdr("hex");
-    let found = specs.get(id);
+  const specOf = (hash: string): Promise<xdr.ScSpecEntry[] | null> => {
+    let found = specs.get(hash);
     if (!found) {
-      found = fetchWasm(options, id).then((code) => code && specFromWasm(code));
-      found.catch(() => specs.delete(id)); // a network error must not stay in the cache
-      specs.set(id, found);
+      found = fetchWasm(options, hash).then((code) => code && specFromWasm(code));
+      found.catch(() => specs.delete(hash)); // a network error must not stay in the cache
+      specs.set(hash, found);
     }
     return found;
   };
 
-  const wasm = async (hash: xdr.Hash): Promise<ContractInfo> =>
-    ({ kind: "wasm", wasmHash: hash.toXdr("hex"), spec: await specOf(hash) });
-
   const unresolved: ContractInfo = { kind: "unresolved", reason: "contract_unresolved" };
   const changed: ContractInfo = { kind: "unresolved", reason: "state_changed_since" };
 
-  const contract = async (id: string): Promise<ContractInfo> => {
-    const address = xdr.ScAddress.fromJson(id) as xdr.ScAddress;
-    const instance = await contractData(address, xdr.ScVal.scvLedgerKeyContractInstance());
-    if (instance?.value.type !== "scvContractInstance") return unresolved;
-    if (changedSince(instance.changedAt)) return changed;
-    const { executable, storage } = instance.value.instance;
-    switch (executable.type) {
-      case "contractExecutableWasm":
-        return wasm(executable.wasmHash);
-      case "contractExecutableStellarAsset":
-        return { kind: "stellar_asset", asset: assetName(storage) ?? "" };
-      case "contractExecutableExternalRef": {
-        // CAP-85: another contract holds the Wasm hash.
-        const { executableOwner, tag } = executable.externalRef;
-        const held = await contractData(executableOwner, xdr.ScVal.scvExecutableTag(tag));
-        if (held?.value.type !== "scvBytes") return unresolved;
-        if (changedSince(held.changedAt)) return changed;
-        const bytes = held.value.bytes.toXdrObject();
-        return bytes.length === 32 ? wasm(new xdr.Hash(bytes)) : unresolved;
-      }
-      default:
-        return unresolved;
+  /** Resolves many contracts at once using batched `getLedgerEntries` requests. */
+  const contracts = async (ids: string[]): Promise<Map<string, ContractInfo>> => {
+    checkAborted(options.signal);
+    const unique = [...new Set(ids)];
+    const results = new Map<string, ContractInfo>();
+    if (unique.length === 0) return results;
+
+    // 1. Fetch all contract instances in batched getLedgerEntries requests.
+    const keyById = new Map<string, string>();
+    const instanceKeys: xdr.LedgerKey[] = [];
+    for (const id of unique) {
+      const address = xdr.ScAddress.fromJson(id) as xdr.ScAddress;
+      const key = instanceKey(address, xdr.ScVal.scvLedgerKeyContractInstance());
+      keyById.set(id, key.toXdr("base64"));
+      instanceKeys.push(key);
     }
+    const fetchedInstances = await ledgerEntries(options, instanceKeys);
+
+    const pendingWasm = new Map<string, string>();
+    const pendingExternal = new Map<string, { key: xdr.LedgerKey; keyB64: string }>();
+    for (const id of unique) {
+      const entry = fetchedInstances.get(keyById.get(id) ?? "");
+      if (entry?.data.type !== "contractData") {
+        results.set(id, unresolved);
+        continue;
+      }
+      const value = entry.data.contractData.val;
+      if (value.type !== "scvContractInstance") {
+        results.set(id, unresolved);
+        continue;
+      }
+      if (changedSince(entry.changedAt)) {
+        results.set(id, changed);
+        continue;
+      }
+      const { executable, storage } = value.instance;
+      switch (executable.type) {
+        case "contractExecutableWasm":
+          pendingWasm.set(id, executable.wasmHash.toXdr("hex"));
+          break;
+        case "contractExecutableStellarAsset":
+          results.set(id, { kind: "stellar_asset", asset: assetName(storage) ?? "" });
+          break;
+        case "contractExecutableExternalRef": {
+          // CAP-85: another contract holds the Wasm hash.
+          const { executableOwner, tag } = executable.externalRef;
+          const tagKey = instanceKey(executableOwner, xdr.ScVal.scvExecutableTag(tag));
+          pendingExternal.set(id, { key: tagKey, keyB64: tagKey.toXdr("base64") });
+          break;
+        }
+        default:
+          results.set(id, unresolved);
+      }
+    }
+
+    // 2. Fetch any CAP-85 external executable tag entries in one batch.
+    if (pendingExternal.size > 0) {
+      const fetchedTags = await ledgerEntries(options, [...pendingExternal.values()].map((item) => item.key));
+      for (const [id, { keyB64 }] of pendingExternal) {
+        const entry = fetchedTags.get(keyB64);
+        if (entry?.data.type !== "contractData" || entry.data.contractData.val.type !== "scvBytes") {
+          results.set(id, unresolved);
+          continue;
+        }
+        if (changedSince(entry.changedAt)) {
+          results.set(id, changed);
+          continue;
+        }
+        const bytes = entry.data.contractData.val.bytes.toXdrObject();
+        if (bytes.length !== 32) {
+          results.set(id, unresolved);
+          continue;
+        }
+        pendingWasm.set(id, new xdr.Hash(bytes).toXdr("hex"));
+      }
+    }
+
+    // 3. Batch-fetch all uncached Wasm code entries, verifying each hash against the returned bytes.
+    const uncachedHashes = [...new Set(pendingWasm.values())].filter((hash) => !specs.has(hash));
+    if (uncachedHashes.length > 0) {
+      const codeKeys = uncachedHashes.map((hash) => ({ hash, key: contractCodeKey(hash) }));
+      const fetchedCode = await ledgerEntries(options, codeKeys.map((item) => item.key));
+      for (const { hash, key } of codeKeys) {
+        const code = verifiedWasm(fetchedCode.get(key.toXdr("base64")), hash);
+        specs.set(hash, Promise.resolve(code && specFromWasm(code)));
+      }
+    }
+
+    for (const [id, hash] of pendingWasm) {
+      results.set(id, { kind: "wasm", wasmHash: hash, spec: await specOf(hash) });
+    }
+    return results;
   };
+
+  const contract = async (id: string): Promise<ContractInfo> =>
+    (await contracts([id])).get(id) ?? unresolved;
 
   const call = async (id: string, functionName: string): Promise<xdr.ScVal | null> => {
     const envelope = xdr.TransactionEnvelope.fromJson({
@@ -182,6 +291,7 @@ export function createRpcResolver(options: RpcOptions): Resolver {
   };
 
   const token = async (id: string): Promise<TokenMetadata[]> => {
+    checkAborted(options.signal);
     const sources: TokenMetadata[] = [];
     const known = curated.get(id);
     if (known) sources.push({ decimals: known.decimals, symbol: known.symbol, source: "curated" });
@@ -191,6 +301,7 @@ export function createRpcResolver(options: RpcOptions): Resolver {
       call(id, "decimals"),
       call(id, "symbol"),
     ]);
+    if (options.signal?.aborted) throw new ReadbackError("aborted", "Reading was cancelled.", { cause: options.signal.reason });
     // Without the scale the amount is a raw number. The reader must know that a failed request is the cause.
     if (decimalsResult.status === "rejected" && sources.length === 0) {
       const cause: unknown = decimalsResult.reason;
@@ -208,7 +319,7 @@ export function createRpcResolver(options: RpcOptions): Resolver {
     return sources;
   };
 
-  return { contract, token };
+  return { contract, contracts, token };
 }
 
 /** The asset name in the METADATA of a Stellar Asset Contract. Readback checks its hash later. */

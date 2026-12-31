@@ -15,3 +15,6 @@
 - If only the request for the scale of a token fails, `tokenFailed` is set.
 - The message for a text that cannot be decoded says that a part can be missing, or that this version is too old.
 - An operation with a value that this version does not know has `unexplainedReason`, and its note gives this reason.
+- Batches `getLedgerEntries` contract resolution in `createRpcResolver` (`Resolver.contracts`), enforces a default 200-contract limit (`too_many_contracts`), supports `AbortSignal` cancellation (`ReadbackError("aborted")`), and exports `fetchLatestLedger` from `stellar-readback/rpc`.
+- Kept only the four built-in Stellar asset intents in `en.intents` (removed `"Swap tokens"`).
+- Added packed tarball verification (`npm run test:package`) and sibling CI checks.

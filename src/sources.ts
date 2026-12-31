@@ -1,3 +1,5 @@
+import { ReadbackError } from "./types.ts";
+
 /** The kind of data source that failed. */
 export type DataSource = "token" | "descriptor";
 
@@ -15,7 +17,8 @@ export interface SourceFailure {
 export async function trySource<T>(read: () => Promise<T>): Promise<SourceAnswer<T>> {
   try {
     return { answered: true, value: await read() };
-  } catch {
+  } catch (error) {
+    if (error instanceof ReadbackError && error.code === "aborted") throw error;
     return { answered: false };
   }
 }

@@ -1,10 +1,14 @@
 // SEP 4.1 and PRD R12, S6 (createRpcResolver)
 import { readFileSync } from "node:fs";
+import { StrKey } from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { en, readInvocation } from "../../src/index.ts";
-import { createRpcResolver, fetchNetworkPassphrase, fetchWasm } from "../../src/rpc.ts";
+import { en, readInvocation, readTransaction } from "../../src/index.ts";
+import { createRpcResolver, fetchLatestLedger, fetchNetworkPassphrase, fetchWasm } from "../../src/rpc.ts";
 import { sendToken } from "../helpers/app.ts";
-import { addr, ALICE, APP, APP_HASH, BOB, contract, fnSpec, i128, type Json, PUBLIC, TESTNET, TOKEN, USDC, USDC_ISSUER, USDC_SAC, val, XLM_SAC } from "../helpers/build.ts";
+import {
+  addr, ALICE, APP, APP_HASH, authEntry, BOB, contract, credentials, document, envelope, fnSpec, i128,
+  invocationJson, invokeOp, type Json, PUBLIC, sha256, TESTNET, TOKEN, USDC, USDC_ISSUER, USDC_SAC, val, XLM_SAC,
+} from "../helpers/build.ts";
 import { expectRaw, expectReadbackError } from "../helpers/expect.ts";
 import { FakeRpc, RPC_URL, wasmWithSpec } from "../helpers/fake-rpc.ts";
 
@@ -278,5 +282,157 @@ describe("archived contract RPC response (CORE-22)", () => {
     expect(view.reason).toBe("contract_unresolved");
     expect(view.reasonText).toBe(en.reasons.contract_unresolved);
     expect(en.reasons.contract_unresolved).not.toMatch(/does not exist|not exist/i);
+  });
+});
+
+describe("fetchLatestLedger", () => {
+  it("returns the latest ledger sequence from getLatestLedger", async () => {
+    expect(await fetchLatestLedger({ rpcUrl: RPC_URL })).toBe(1000);
+    const customFetch: typeof globalThis.fetch = async () =>
+      Response.json({ jsonrpc: "2.0", id: 1, result: { id: "abc", protocolVersion: 30, sequence: 66285000 } });
+    expect(await fetchLatestLedger({ rpcUrl: RPC_URL, fetch: customFetch })).toBe(66285000);
+  });
+
+  it("throws rpc_error when sequence is missing or not a number", async () => {
+    for (const result of [{ protocolVersion: 30 }, { sequence: "66285000" }, { sequence: null }]) {
+      const badFetch: typeof globalThis.fetch = async () => Response.json({ jsonrpc: "2.0", id: 1, result });
+      const error = await expectReadbackError(fetchLatestLedger({ rpcUrl: RPC_URL, fetch: badFetch }));
+      expect(error.code).toBe("rpc_error");
+    }
+  });
+
+  it("throws rpc_error when the server is unreachable", async () => {
+    const downFetch: typeof globalThis.fetch = () => Promise.reject(new Error("ECONNREFUSED"));
+    const error = await expectReadbackError(fetchLatestLedger({ rpcUrl: RPC_URL, fetch: downFetch }));
+    expect(error.code).toBe("rpc_error");
+  });
+});
+
+describe("batching, contract limits, and cancellation (CORE-18)", () => {
+  const uniqueContract = (prefix: string, index: number): string =>
+    StrKey.encodeContract(Buffer.from(sha256(`${prefix}-${index}`), "hex"));
+
+  const makeTreeTx = (contracts: string[]): string => {
+    const [rootContract, ...rest] = contracts;
+    if (!rootContract) throw new Error("need at least one contract");
+    const rootNode = {
+      contract: rootContract,
+      fn: "hello",
+      args: [addr(ALICE)],
+      children: rest.map((id) => ({ contract: id, fn: "hello", args: [addr(ALICE)] })),
+    };
+    return envelope([
+      invokeOp(
+        { contract: rootContract, fn: "hello", args: [addr(ALICE)] },
+        [authEntry(credentials.v2(ALICE), invocationJson(rootNode))],
+      ),
+    ]);
+  };
+
+  it("batches 200 distinct Wasm contracts in fewer than 10 RPC requests and describes all calls", async () => {
+    const hash = rpc.code(WASM);
+    const contracts = Array.from({ length: 200 }, (_, i) => uniqueContract("core18-batch", i));
+    for (const id of contracts) rpc.instance(id, { wasm: hash });
+    const desc = document({ hello: { intent: "Say hello", auth: ["to"], fields: [{ path: ["to"], label: "To" }] } }, hash);
+
+    const txView = await readTransaction(makeTreeTx(contracts), {
+      networkPassphrase: PUBLIC,
+      resolver: resolver(),
+      descriptors: { find: async (wanted) => (wanted === hash ? desc : null) },
+    });
+
+    expect(rpc.requests.length).toBeLessThan(10);
+    const root = txView.operations[0]?.auth[0]?.root;
+    expect(root).toBeDefined();
+    if (!root || "kind" in root.invocation) throw new Error("expected invocation root");
+    expect(root.invocation.described).toBe(true);
+    expect(root.children).toHaveLength(199);
+    for (const child of root.children) {
+      if ("kind" in child.invocation) throw new Error("expected invocation child");
+      expect(child.invocation.described).toBe(true);
+    }
+  });
+
+  it("enforces the 200-contract limit: describes the first 200 and marks extras too_many_contracts without requesting them", async () => {
+    const hash = rpc.code(WASM);
+    const contracts = Array.from({ length: 205 }, (_, i) => uniqueContract("core18-limit", i));
+    for (const id of contracts) rpc.instance(id, { wasm: hash });
+    const desc = document({ hello: { intent: "Say hello", auth: ["to"], fields: [{ path: ["to"], label: "To" }] } }, hash);
+
+    const txView = await readTransaction(makeTreeTx(contracts), {
+      networkPassphrase: PUBLIC,
+      resolver: resolver(),
+      descriptors: { find: async (wanted) => (wanted === hash ? desc : null) },
+    });
+
+    const root = txView.operations[0]?.auth[0]?.root;
+    if (!root || "kind" in root.invocation) throw new Error("expected invocation root");
+    expect(root.invocation.described).toBe(true);
+    expect(root.children).toHaveLength(204);
+
+    // First 199 children (contracts 1..199, together with root = 200 distinct contracts) are described.
+    for (let i = 0; i < 199; i++) {
+      const child = root.children[i];
+      if (!child || "kind" in child.invocation) throw new Error(`expected child ${i}`);
+      expect(child.invocation.described, `child ${i}`).toBe(true);
+    }
+    // Remaining 5 children (contracts 200..204) exceed the default maxContracts=200 limit.
+    for (let i = 199; i < 204; i++) {
+      const child = root.children[i];
+      if (!child || "kind" in child.invocation) throw new Error(`expected child ${i}`);
+      expect(child.invocation.described, `child ${i}`).toBe(false);
+      if (child.invocation.described) continue;
+      expect(child.invocation.reason, `child ${i}`).toBe("too_many_contracts");
+      expect(child.invocation.reasonText, `child ${i}`).toBe(en.reasons.too_many_contracts);
+    }
+
+    // Extra contracts beyond the limit must not have been requested from RPC.
+    const requestedHex = rpc.requests
+      .filter((r) => r.method === "getLedgerEntries")
+      .flatMap((r) => ((r.params as { keys?: string[] }).keys ?? []).map((k) => Buffer.from(k, "base64").toString("hex")))
+      .join(" ");
+    for (const extra of contracts.slice(200)) {
+      const rawHex = Buffer.from(StrKey.decodeContract(extra)).toString("hex");
+      expect(requestedHex).not.toContain(rawHex);
+    }
+  });
+
+  it("cancels cleanly with ReadbackError('aborted') when AbortSignal is aborted", async () => {
+    const hash = rpc.code(WASM);
+    rpc.instance(APP, { wasm: hash });
+    const desc = document({ hello: { intent: "Say hello", auth: ["to"], fields: [{ path: ["to"], label: "To" }] } }, hash);
+    const tx = makeTreeTx([APP]);
+
+    // Pre-aborted signal makes zero RPC requests.
+    const preAborted = new AbortController();
+    preAborted.abort();
+    const err1 = await expectReadbackError(readTransaction(tx, {
+      networkPassphrase: PUBLIC,
+      resolver: resolver({ signal: preAborted.signal }),
+      descriptors: { find: async () => desc },
+      signal: preAborted.signal,
+    }));
+    expect(err1.code).toBe("aborted");
+    expect(rpc.requests).toHaveLength(0);
+
+    // Mid-flight abort stops further RPC requests.
+    const midFlight = new AbortController();
+    let calls = 0;
+    const abortingFetch: typeof globalThis.fetch = async (_input, init) => {
+      calls++;
+      if (calls === 1) {
+        midFlight.abort();
+        throw init?.signal?.reason ?? new DOMException("The operation was aborted.", "AbortError");
+      }
+      throw new Error("should not make further RPC calls after abort");
+    };
+    const err2 = await expectReadbackError(readTransaction(tx, {
+      networkPassphrase: PUBLIC,
+      resolver: resolver({ fetch: abortingFetch, signal: midFlight.signal }),
+      descriptors: { find: async () => desc },
+      signal: midFlight.signal,
+    }));
+    expect(err2.code).toBe("aborted");
+    expect(calls).toBe(1);
   });
 });

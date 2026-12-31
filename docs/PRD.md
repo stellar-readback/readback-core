@@ -228,7 +228,7 @@ Do not put a number here without its source.
 3. Is one reviewer sufficient? Must a label file with `auth` need two?
 4. Which list of known tokens must the apps use, and who keeps it correct?
 5. Who looks for contract upgrades, and how fast must a new label file follow?
-6. How do we change label files when the draft standard changes? The draft still has open points about sentences and about fixed names for intents.
+6. How do we change label files when the draft standard changes? The draft still has open points about sentences and about fixed names for intents. **Documented in [section 13 of ARCHITECTURE.md](ARCHITECTURE.md#13-upgrading-to-a-new-version-of-the-draft-standard) (CORE-24).**
 7. Which RPC server must a public page use? Its operator sees the contract IDs and the internet address of the reader.
 8. Who can publish a release, and what must be complete before version 0.1.0 goes to npm?
 

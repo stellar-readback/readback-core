@@ -7,7 +7,7 @@ const REASONS: ReasonCode[] = [
   "no_descriptor", "invalid_descriptor", "descriptor_source_failed", "contract_unresolved", "state_changed_since", "spec_missing",
   "argument_mismatch", "decimals_disagree", "bad_symbol", "bad_timestamp", "enum_unlisted", "asset_mismatch",
   "sac_function_not_covered", "no_auth_path", "not_authorizer", "legacy_root_not_described", "legacy_preimage",
-  "unsupported_credentials",
+  "unsupported_credentials", "too_many_contracts",
 ];
 
 const pack = (sentence?: string): PhrasePack => ({
@@ -135,5 +135,15 @@ describe("the English pack", () => {
   it("state_changed_since explains that contract data changed and code may have changed too (CORE-10)", () => {
     expect(en.reasons.state_changed_since).toMatch(/data/i);
     expect(en.reasons.state_changed_since).toMatch(/code/i);
+  });
+
+  it("contains only the four built-in Stellar asset intents and not Swap tokens (CORE-23)", () => {
+    expect(Object.keys(en.intents).sort()).toEqual([
+      "Add trustline",
+      "Approve token spending",
+      "Burn tokens",
+      "Send tokens",
+    ]);
+    expect(en.intents["Swap tokens"]).toBeUndefined();
   });
 });
