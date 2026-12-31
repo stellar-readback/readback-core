@@ -524,3 +524,4 @@ The questions are in [section 9 of the PRD](docs/PRD.md#9-open-product-questions
 | 2026-12-31 | [LABELS-6](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md) | The project owner accepted a repeated build as evidence for `auth` (D30) |
 | 2026-12-31 | CORE-36..38 | Explained path payments and offers (CORE-36), gave a network failure its own reason `contract_source_failed` (CORE-37), and corrected the largest unsigned number and the sentence with only the first action (CORE-38). Added D31. Removed old statements from section 8 of the PRD and added a second measurement |
 | 2026-12-31 | CORE-39 | CI selects the branch of each sibling. Corrected two old statements about the CI in `AGENTS.md` and `docs/ARCHITECTURE.md` |
+| 2026-12-31 | None | Added reusable conformance test kit (`kit/`) and `npm run conformance` for running `tests/fixtures/public-cases` against any JS/TS reader |

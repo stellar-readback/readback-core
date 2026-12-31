@@ -111,7 +111,7 @@ Each command stops before it reads files or uses the network if one argument has
 | [`scripts/bundle.ts`](https://github.com/stellar-readback/readback-labels/blob/main/scripts/bundle.ts) | Makes `dist/bundle.json` |
 | [`scripts/data.ts`](https://github.com/stellar-readback/readback-labels/blob/main/scripts/data.ts) | File helpers and the types of the data |
 
-There are 19 label files. All have the status `draft`. In 9 of them, some functions set `auth`.
+There are 22 label files. All have the status `draft`. In 9 of them, some functions set `auth`.
 
 ### 2.4 `readback-web`
 

@@ -24,6 +24,7 @@
   },
   "include": [
     "src",
+    "kit",
     "tests",
     "*.ts"
   ]
