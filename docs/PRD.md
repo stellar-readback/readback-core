@@ -184,13 +184,22 @@ Facts that we can count now:
 | Public test cases of the draft standard that agree with core | 23 of 23 | All, after each change of the standard |
 | Label files with status `reviewed` | 0 of 14 | All |
 | Phrase packs with `reviewed: true` | 0 of 3 | All |
-| Label files with a recorded mainnet transaction as a test | 0 of 14 | All for which a transaction exists |
+| Label files with a recorded mainnet transaction as a test | 9 of 14 (5 noted in `reviews/` with no recent direct call) | All for which a transaction exists |
+| Real mainnet contract calls explained (pre-sign, current state) | 438 of 634 (69.1%), across 3 of 19 unique contracts (2026-12-31 sample) | Higher as more label files are added |
+| Historical mainnet calls hitting `state_changed_since` (B4) | 452 of 634 (71.3%); 433 of 438 explained calls lost (2026-12-31 sample) | Measured; wording clarified in CORE-10 |
 | Known cases of a wrong explanation | No wrong value. Section 10 lists explanations that can mislead | None open. Each one gets a test |
+
+### Mainnet call coverage and B4 measurement (2026-12-31)
+
+- **Date:** 2026-12-31
+- **Sample:** 25 mainnet ledgers spaced every 500 ledgers from ledger `66272650` to `66284650` (~42 minutes to ~17.5 hours behind tip `66285150`), containing 4,689 successful transactions and **634 top-level Soroban contract invocations** across **19 unique contracts** (0 RPC errors).
+- **Method:** Fetched all successful transaction envelopes for each sampled ledger from Horizon (`https://horizon.stellar.org/ledgers/<seq>/transactions?limit=200`) and evaluated every transaction with `readTransaction` from `readback-core`, the 14 descriptors in `readback-labels/descriptors/`, and `createRpcResolver` against `https://mainnet.sorobanrpc.com`:
+  1. **Current-state pass (no `asOfLedger`, simulating pre-sign wallet reading):** **438 of 634 (69.1%)** described — **434** via the 14 label files and **4** via built-in Stellar Asset Contract rules — covering **3 of 19** unique contracts. **196 of 634 (30.9%)** returned raw, all with `ReasonCode` `no_descriptor` (0 for every other reason code).
+  2. **Historical pass (`asOfLedger = tx.ledger`, measuring B4 on executed transactions):** **452 of 634 (71.3%)** returned `state_changed_since` (including **433 of the 438** calls that were explained in current-state mode, i.e., **98.9%** of explained calls), **177 of 634 (27.9%)** returned `no_descriptor`, and **5 of 634 (0.8%)** remained described. Active contracts update their instance storage frequently, bumping `lastModifiedLedgerSeq` on the full contract instance entry.
 
 Facts that we cannot measure yet:
 
 - Do people understand the sentence? This needs tests with people who do not know blockchains.
-- How many real calls can Readback explain? This needs a sample of recent mainnet calls.
 - Do projects use core or write label files? This needs a release first.
 
 Do not put a number here without its source.
