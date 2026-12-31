@@ -19,6 +19,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           path: readback-core
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -29,3 +30,50 @@ jobs:
       - run: npm run lint
       - run: npm run test:unit
       - run: npm run test:integration
+      - run: npm run test:package
+      - name: Warn if ROADMAP.md was not updated
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch origin "${GITHUB_BASE_REF}" --depth=1
+          if ! git diff --name-only "FETCH_HEAD...HEAD" | grep -qx 'ROADMAP.md'; then
+            echo "::warning title=ROADMAP.md unchanged::This pull request did not update ROADMAP.md. Confirm whether roadmap status or tasks should change."
+          fi
+
+  siblings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: readback-core
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/readback-cli
+          path: readback-cli
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/readback-labels
+          path: readback-labels
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/readback-web
+          path: readback-web
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Build readback-core
+        working-directory: readback-core
+        run: npm ci && npm run build
+      - name: Check readback-cli
+        working-directory: readback-cli
+        run: npm ci && npm run build && npm run typecheck && npm test
+      - name: Check readback-labels
+        working-directory: readback-labels
+        run: npm ci && npm run build && npm run typecheck && npm test && npm run check
+      - name: Check readback-web
+        working-directory: readback-web
+        run: npm ci && npm run typecheck && npm test

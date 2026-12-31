@@ -60,7 +60,7 @@ This repo is one npm package, `stellar-readback`. It also holds the documents fo
 │   │   └── public-cases/      Copy of 23 test cases from another project. Do not change
 │   ├── helpers/               Builders, fake RPC server, checks. cli and web use some of these
 │   ├── integration/           conformance.test.ts: the public cases
-│   ├── package/               Scaffold: test of the packed file
+│   ├── package/               Tests the packed tarball in an empty consumer folder (`pack.mjs`)
 │   └── unit/                  One test file for each subject
 ├── tsconfig.json              Types for src and tests
 ├── tsconfig.build.json        Build of src to dist
@@ -106,7 +106,7 @@ Use these steps to start such a task:
 
 | Path | Task | State |
 |---|---|---|
-| `tests/package/` | CORE-27 | scaffold |
+| *(none)* | — | — |
 
 ### Tasks with no new file
 

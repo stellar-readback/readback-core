@@ -53,7 +53,16 @@ type Resolved =
 
 const MAX_DECIMALS = 38;
 const MAX_SYMBOL = 32;
+const DEFAULT_MAX_CONTRACTS = 200;
 const EMPTY_SPEC: SpecIndex = { functions: new Map(), structs: new Map() };
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new ReadbackError("aborted", "Reading was cancelled.", { cause: signal.reason });
+}
+
+function isAbortedError(error: unknown, signal?: AbortSignal): boolean {
+  return (error instanceof ReadbackError && error.code === "aborted") || Boolean(signal?.aborted);
+}
 
 /** One read. It asks the resolver and the descriptor source only one time for each item. */
 class Reader {
@@ -75,19 +84,69 @@ class Reader {
     return found;
   }
 
+  private toResolved(contract: string, info: ContractInfo): Resolved {
+    if (info.kind === "wasm") return { kind: "wasm", hash: info.wasmHash, spec: info.spec && indexSpec(info.spec) };
+    if (info.kind === "stellar_asset") {
+      return { kind: "asset", asset: verifyAsset(info.asset, contract, this.ctx.networkPassphrase) };
+    }
+    return info;
+  }
+
+  /**
+   * Enforces `maxContracts` across the unique contracts of a transaction or permission, and prefetches
+   * allowed contracts in batches when the resolver implements `contracts()`.
+   */
+  async prepare(contractIds: string[]): Promise<void> {
+    throwIfAborted(this.ctx.signal);
+    const unique: string[] = [];
+    const seen = new Set<string>();
+    for (const id of contractIds) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      unique.push(id);
+    }
+    const limit = Math.max(0, this.ctx.maxContracts ?? DEFAULT_MAX_CONTRACTS);
+    const allowed = unique.slice(0, limit);
+    for (const overflow of unique.slice(limit)) {
+      this.contracts.set(overflow, Promise.resolve({ kind: "unresolved", reason: "too_many_contracts" }));
+    }
+    if (allowed.length === 0 || !this.ctx.resolver.contracts) return;
+    try {
+      const batch = await this.ctx.resolver.contracts(allowed);
+      throwIfAborted(this.ctx.signal);
+      for (const id of allowed) {
+        const info = batch.get(id);
+        if (info) this.contracts.set(id, Promise.resolve(this.toResolved(id, info)));
+      }
+    } catch (error) {
+      if (isAbortedError(error, this.ctx.signal)) {
+        throw error instanceof ReadbackError && error.code === "aborted"
+          ? error
+          : new ReadbackError("aborted", "Reading was cancelled.", { cause: error });
+      }
+      for (const id of allowed) {
+        this.contracts.set(id, Promise.resolve({ kind: "unresolved", reason: "contract_unresolved" }));
+      }
+    }
+  }
+
   private resolve(contract: string): Promise<Resolved> {
+    throwIfAborted(this.ctx.signal);
     return this.once(this.contracts, contract, async () => {
+      throwIfAborted(this.ctx.signal);
       let info: ContractInfo;
       try {
         info = await this.ctx.resolver.contract(contract);
-      } catch {
+      } catch (error) {
+        if (isAbortedError(error, this.ctx.signal)) {
+          throw error instanceof ReadbackError && error.code === "aborted"
+            ? error
+            : new ReadbackError("aborted", "Reading was cancelled.", { cause: error });
+        }
         return { kind: "unresolved", reason: "contract_unresolved" };
       }
-      if (info.kind === "wasm") return { kind: "wasm", hash: info.wasmHash, spec: info.spec && indexSpec(info.spec) };
-      if (info.kind === "stellar_asset") {
-        return { kind: "asset", asset: verifyAsset(info.asset, contract, this.ctx.networkPassphrase) };
-      }
-      return info;
+      throwIfAborted(this.ctx.signal);
+      return this.toResolved(contract, info);
     });
   }
 
@@ -271,6 +330,7 @@ class Reader {
   }
 
   async invocation(call: Call, role: Role): Promise<InvocationView> {
+    throwIfAborted(this.ctx.signal);
     try {
       return await this.describe(call, role);
     } catch (error) {
@@ -283,6 +343,7 @@ class Reader {
   async tree(
     invocation: xdr.SorobanAuthorizedInvocation, authorizer: string | null, rawReason?: ReasonCode,
   ): Promise<AuthNodeView> {
+    throwIfAborted(this.ctx.signal);
     const fn = invocation.function;
     let view: InvocationView | CreationView;
     if (fn.type === "sorobanAuthorizedFunctionTypeContractFn") {
@@ -373,6 +434,26 @@ function callOf(args: xdr.InvokeContractArgs): Call {
   };
 }
 
+function collectAuthContracts(node: xdr.SorobanAuthorizedInvocation, out: string[]): void {
+  if (node.function.type === "sorobanAuthorizedFunctionTypeContractFn") {
+    out.push(String(node.function.contractFn.contractAddress.toJson()));
+  }
+  for (const child of node.subInvocations) collectAuthContracts(child, out);
+}
+
+function collectTransactionContracts(operations: xdr.Operation[]): string[] {
+  const out: string[] = [];
+  for (const op of operations) {
+    if (op.body.type !== "invokeHostFunction") continue;
+    const { hostFunction, auth } = op.body.invokeHostFunctionOp;
+    if (hostFunction.type === "hostFunctionTypeInvokeContract") {
+      out.push(String(hostFunction.invokeContract.contractAddress.toJson()));
+    }
+    for (const entry of auth) collectAuthContracts(entry.rootInvocation, out);
+  }
+  return out;
+}
+
 function decode<T>(text: string, what: string, read: (clean: string) => T): T {
   const clean = text.replace(/\s+/g, "");
   if (clean === "") throw new ReadbackError("empty_input", `There is no ${what} to read.`);
@@ -391,6 +472,7 @@ const UNEXPLAINED_NOTES: Record<OperationReason, string> = {
 
 /** Explains each contract call and supported classic operation of a transaction. */
 export async function readTransaction(envelopeXdr: string, ctx: ReadContext): Promise<TransactionView> {
+  throwIfAborted(ctx.signal);
   const envelope = decode(envelopeXdr, "transaction", (t) => xdr.TransactionEnvelope.fromXdr(t, "base64") as xdr.TransactionEnvelope);
   const conditions = readConditions(envelope);
   let feeSource: string | undefined;
@@ -419,6 +501,7 @@ export async function readTransaction(envelopeXdr: string, ctx: ReadContext): Pr
   }
 
   const reader = new Reader(ctx);
+  await reader.prepare(collectTransactionContracts(operations));
   const views: OperationView[] = [];
   for (const [index, op] of operations.entries()) {
     const view: OperationView = {
@@ -458,6 +541,7 @@ export async function readTransaction(envelopeXdr: string, ctx: ReadContext): Pr
 
 /** Explains one authorization entry that a wallet must sign alone (SEP-43 `signAuthEntry`). */
 export async function readAuthPreimage(preimageXdr: string, ctx: ReadContext): Promise<AuthEntryView> {
+  throwIfAborted(ctx.signal);
   const preimage = decode(preimageXdr, "authorization entry", (t) => xdr.HashIdPreimage.fromXdr(t, "base64") as xdr.HashIdPreimage);
   if (preimage.type !== "envelopeTypeSorobanAuthorization" && preimage.type !== "envelopeTypeSorobanAuthorizationWithAddress") {
     throw new ReadbackError("unsupported_preimage", "This is not an authorization entry of a contract call.");
@@ -473,6 +557,9 @@ export async function readAuthPreimage(preimageXdr: string, ctx: ReadContext): P
       addressNotSigned: true, root: await reader.tree(value.invocation, null, "legacy_preimage"),
     };
   }
+  const ids: string[] = [];
+  collectAuthContracts(value.invocation, ids);
+  await reader.prepare(ids);
   const authorizer = String(preimage.sorobanAuthorizationWithAddress.address.toJson());
   return {
     credentials: "address_v2", authorizer, expirationLedger: value.signatureExpirationLedger,
@@ -481,6 +568,7 @@ export async function readAuthPreimage(preimageXdr: string, ctx: ReadContext): P
 }
 
 /** Explains one contract call. */
-export function readInvocation(call: Call, ctx: ReadContext): Promise<InvocationView> {
+export async function readInvocation(call: Call, ctx: ReadContext): Promise<InvocationView> {
+  throwIfAborted(ctx.signal);
   return new Reader(ctx).invocation(call, { kind: "host" });
 }

@@ -30,6 +30,7 @@
     "lint": "eslint .",
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
+    "test:package": "node tests/package/pack.mjs",
     "test": "vitest run tests/unit tests/integration",
     "prepack": "npm run build"
   },

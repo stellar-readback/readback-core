@@ -69,7 +69,8 @@ export type ReasonCode =
   | "not_authorizer"
   | "legacy_root_not_described"
   | "legacy_preimage"
-  | "unsupported_credentials";
+  | "unsupported_credentials"
+  | "too_many_contracts";
 
 export type ContractInfo =
   | { kind: "wasm"; wasmHash: string; spec: xdr.ScSpecEntry[] | null }
@@ -85,6 +86,8 @@ export interface TokenMetadata {
 
 export interface Resolver {
   contract(id: string): Promise<ContractInfo>;
+  /** Optional batched lookup for many contract IDs at once. */
+  contracts?(ids: string[]): Promise<Map<string, ContractInfo>>;
   /** Zero or more sources for one token. */
   token(id: string): Promise<TokenMetadata[]>;
 }
@@ -98,6 +101,10 @@ export interface ReadContext {
   networkPassphrase: string;
   resolver: Resolver;
   descriptors: DescriptorSource;
+  /** Maximum distinct contracts resolved in one transaction or permission. Defaults to 200. */
+  maxContracts?: number;
+  /** Cancels in-flight reading when aborted, throwing ReadbackError with code "aborted". */
+  signal?: AbortSignal;
 }
 
 export interface Line {
