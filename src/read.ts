@@ -6,7 +6,7 @@ import {
 } from "./descriptor.ts";
 import { formatAmount, formatDuration, formatPercent, formatTimestamp } from "./formats.ts";
 import { measureGaps } from "./gaps.ts";
-import { explainOperation } from "./operations/index.ts";
+import { explainOperation, type OperationReason } from "./operations/index.ts";
 import { underlyingAddress } from "./operations/shared.ts";
 import { en } from "./phrases.ts";
 import { builtInFunction, networkId, SAC_DECIMALS, type VerifiedAsset, verifyAsset } from "./sac.ts";
@@ -384,6 +384,11 @@ function decode<T>(text: string, what: string, read: (clean: string) => T): T {
   }
 }
 
+/** The text for each reason of a reader in `src/operations/`. */
+const UNEXPLAINED_NOTES: Record<OperationReason, string> = {
+  unknown_value: "This operation has a value that this version of Readback does not know. Readback does not explain it.",
+};
+
 /** Explains each contract call and supported classic operation of a transaction. */
 export async function readTransaction(envelopeXdr: string, ctx: ReadContext): Promise<TransactionView> {
   const envelope = decode(envelopeXdr, "transaction", (t) => xdr.TransactionEnvelope.fromXdr(t, "base64") as xdr.TransactionEnvelope);
@@ -441,7 +446,10 @@ export async function readTransaction(envelopeXdr: string, ctx: ReadContext): Pr
       if (value !== null && value !== undefined) view.raw = jsonLines(value.toJson());
       const explained = explainOperation(op.body, opSourceMuxed);
       if (explained?.explained) view.explanation = explained.operation;
-      else view.note = "This operation is not a contract call. Readback does not explain it.";
+      else if (explained) {
+        view.unexplainedReason = explained.reason;
+        view.note = UNEXPLAINED_NOTES[explained.reason];
+      } else view.note = "This operation is not a contract call. Readback does not explain it.";
     }
     views.push(view);
   }

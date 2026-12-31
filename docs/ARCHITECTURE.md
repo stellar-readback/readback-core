@@ -358,6 +358,7 @@ interface OperationView {
   explanation?: ExplainedOperation; // for five classic operations
   auth: AuthEntryView[];
   note?: string; // for an operation that Readback does not explain
+  unexplainedReason?: "unknown_value"; // Readback knows the type, but not a value in it
   raw?: Line[];  // the contents of an operation that is not a contract call
 }
 

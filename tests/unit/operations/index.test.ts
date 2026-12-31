@@ -26,6 +26,7 @@ describe("operations with no reader (CORE-15, CORE-16)", () => {
     for (const op of view.operations) {
       expect(op.explanation).toBeUndefined();
       expect(op.note ?? "").not.toBe("");
+      expect(op.unexplainedReason).toBeUndefined();
       expect((op.raw ?? []).length).toBeGreaterThan(0);
     }
     expect(() => JSON.stringify(view)).not.toThrow();
