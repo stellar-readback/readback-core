@@ -42,7 +42,7 @@ npm test
 
 To run one test file: `npx vitest run tests/unit/parse.test.ts`.
 
-The siblings use `dist/` of this repo through a link, and cli and web import `tests/helpers/`. The CI here does not test them. After a change in `src/` or `tests/helpers/`, build this repo and then run:
+The siblings use `dist/` of this repo through a link, and cli and web import `tests/helpers/`. The CI here tests them with their `main`, or with a branch of the same name that has an open pull request. After a change in `src/` or `tests/helpers/`, build this repo and then run:
 
 ```sh
 (cd ../readback-cli && npm run build && npm run typecheck && npm test)
