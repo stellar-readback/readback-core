@@ -19,7 +19,7 @@ If a new problem gets a number in section 12 of `docs/ARCHITECTURE.md`, add it t
 
 ## Status
 
-Tasks of this repo: 20 done / 35 total. M0 is not in the count.
+Tasks of this repo: 21 done / 35 total. M0 is not in the count.
 
 ## What "100% ready" means
 
@@ -325,7 +325,7 @@ These tasks are not necessary for "100% ready".
   - Owner: person. Size: small. Depends on: nothing.
   - Done when: This task has a link to the public report.
 
-- [ ] **CORE-31: Measure how many real calls Readback can explain**
+- [x] **CORE-31: Measure how many real calls Readback can explain**
   - What: Take a sample of recent mainnet calls. Count the explained calls and each reason. Count also how often B4 occurs with old transactions.
   - Why: We have no number for this now (section 7 of the PRD).
   - Owner: agent. Size: medium. Depends on: [LABELS-11](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers).
@@ -494,3 +494,4 @@ The questions are in [section 9 of the PRD](docs/PRD.md#9-open-product-questions
 | 2026-12-30 | CORE-16 | Corrected: for a value that the code does not know, the note said only that the operation is not a contract call. `OperationView.unexplainedReason` and the note now give the reason |
 | 2026-12-31 | CORE-29 | Done: added `.github/dependabot.yml` for weekly npm and GitHub Actions updates and recorded D27 in `docs/Decision.md` |
 | 2026-12-31 | CORE-22 | Done: recorded real archived mainnet contract RPC fixture (`tests/fixtures/rpc/archived-contract.json`, CAP-62 Hot Archive `liveUntilLedgerSeq: 0`) and verified `src/rpc.ts` and `en.reasons.contract_unresolved` handle it accurately |
+| 2026-12-31 | CORE-31 | Done: sampled 634 mainnet Soroban invocations across 25 time-stratified ledgers (`66272650..66284650`) and recorded current-state coverage (438/634 = 69.1%) and historical B4 frequency (452/634 = 71.3%) with date, sample size, and method in `docs/PRD.md` section 7 |
