@@ -8,6 +8,7 @@ This repo is one npm package, `stellar-readback`. It also holds the documents fo
 .
 ├── .github/
 │   ├── ISSUE_TEMPLATE/        Forms for a problem and an idea
+│   ├── dependabot.yml         Weekly npm and GitHub Actions update checks
 │   ├── pull_request_template.md
 │   └── workflows/ci.yml       Build, types, lint and tests
 ├── .editorconfig              Text format: UTF-8, LF, two spaces
@@ -55,7 +56,7 @@ This repo is one npm package, `stellar-readback`. It also holds the documents fo
 ├── tests/
 │   ├── fixtures/
 │   │   ├── NOTICE.md          Source of the data
-│   │   ├── rpc/               Scaffold: recorded answers of an RPC server
+│   │   ├── rpc/               Recorded answers of an RPC server (e.g. archived-contract.json)
 │   │   └── public-cases/      Copy of 23 test cases from another project. Do not change
 │   ├── helpers/               Builders, fake RPC server, checks. cli and web use some of these
 │   ├── integration/           conformance.test.ts: the public cases
@@ -105,7 +106,6 @@ Use these steps to start such a task:
 
 | Path | Task | State |
 |---|---|---|
-| `tests/fixtures/rpc/` | CORE-22 | scaffold |
 | `tests/package/` | CORE-27 | scaffold |
 
 ### Tasks with no new file

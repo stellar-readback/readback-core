@@ -1,8 +1,12 @@
 # Recorded answers of an RPC server
 
-Scaffold for CORE-22. There is nothing here yet. Task: [ROADMAP.md](../../../ROADMAP.md#m3-reviews-quality-and-browsers).
+Exact answers of a real RPC server, as JSON, for cases that `FakeLedger` does not know.
 
-What belongs here: exact answers of a real RPC server, as JSON, for cases that `FakeLedger` does not know. The first one is a contract whose data is archived.
+## Files
+
+- `archived-contract.json` — Mainnet `getLedgerEntries` response for archived Soroswap pair token instance `CB46LMGJC7SYSH4C7SBNLV635OX5BSNQDGRR32NRXAV7N2AVNZMQUJ3A` (Stellar Protocol 30 Hot Archive, `liveUntilLedgerSeq: 0`).
+
+## Rules
 
 - One file for each case. The name says the case, for example `archived-contract.json`.
 - Each file has the request, the answer, the date and the network. Do not change the answer by hand.

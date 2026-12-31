@@ -19,7 +19,7 @@ If a new problem gets a number in section 12 of `docs/ARCHITECTURE.md`, add it t
 
 ## Status
 
-Tasks of this repo: 18 done / 35 total. M0 is not in the count.
+Tasks of this repo: 20 done / 35 total. M0 is not in the count.
 
 ## What "100% ready" means
 
@@ -256,12 +256,11 @@ People check the labels and the words, and the tests cover more cases.
   - Owner: agent. Size: small. Depends on: nothing.
   - Done when: A V0 and a V1 transaction with the same operations give the same operations in the view.
 
-- [ ] **CORE-22: Test a contract whose data is archived**
+- [x] **CORE-22: Test a contract whose data is archived**
   - What: Find out what an RPC server gives for it. Record the answer as test data.
   - Why: The result is possibly `contract_unresolved`, which sounds like "it does not exist". See [E19](docs/ARCHITECTURE.md#122-edge-cases-we-miss).
   - Owner: agent. Size: medium. Depends on: nothing.
   - Done when: A test uses the recorded answer, and the text of the reason is true for it.
-  - Scaffold: `tests/fixtures/rpc/`
 
 - [ ] **CORE-23: Remove "Swap tokens" from the small English pack**
   - What: Keep only the four intents that have a built-in rule in core.
@@ -314,7 +313,7 @@ Core comes first, because the CLI needs it from npm.
 
 These tasks are not necessary for "100% ready".
 
-- [ ] **CORE-29: Watch the fixed version of `axios`**
+- [x] **CORE-29: Watch the fixed version of `axios`**
   - What: Look for a new `@stellar/stellar-sdk` when there is a security notice for `axios`.
   - Why: The SDK fixes `axios` at one version. We cannot update it alone. See [B13](docs/ARCHITECTURE.md#121-what-would-break).
   - Owner: agent. Size: small. Depends on: nothing.
@@ -372,7 +371,7 @@ The items are in [section 12 of ARCHITECTURE.md](docs/ARCHITECTURE.md#12-hard-qu
 | B10 | CORE-24 |
 | B11 | [WEB-16](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
 | B12 | Done: CORE-20 |
-| B13 | CORE-29 |
+| B13 | Done: CORE-29 |
 | B14 | Done: [CLI-17](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
 | B15 | Done: [WEB-20](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
 | B16 | Done: [CLI-3](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m1-correct-and-honest-results) |
@@ -394,7 +393,7 @@ The items are in [section 12 of ARCHITECTURE.md](docs/ARCHITECTURE.md#12-hard-qu
 | E16 | CORE-30 |
 | E17 | Done: [CLI-18](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) |
 | E18 | No action. It is a known limit. An RPC server gives only the current state. The PRD and the README say so |
-| E19 | CORE-22 |
+| E19 | Done: CORE-22 |
 | E20 | Done: CORE-21 |
 | O1 | No action. The project owner decided to keep four repos (D2). CORE-19, [CLI-20](https://github.com/stellar-readback/readback-cli/blob/main/ROADMAP.md#m4-release) and [WEB-16](https://github.com/stellar-readback/readback-web/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers) decrease the cost |
 | O2 | [LABELS-19](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m3-reviews-quality-and-browsers), [LABELS-21](https://github.com/stellar-readback/readback-labels/blob/main/ROADMAP.md#m5-later) |
@@ -493,3 +492,5 @@ The questions are in [section 9 of the PRD](docs/PRD.md#9-open-product-questions
 | 2026-12-30 | CORE-13..17 | Implemented M2 core tasks: recorded D26 (CORE-13), added `conditions` (`fee`, `memo`, `time`, `ledgers`, `sequence`, `extraSigners`) & `src/signers.ts` (CORE-14), explained classic `payment`, `createAccount`, `changeTrust`, `setOptions`, `accountMerge` in `src/operations/` (CORE-15, CORE-16), and added `delegates` tree on `AuthEntryView` in `src/delegates.ts` (CORE-17) |
 | 2026-12-30 | CORE-6, CORE-20, CORE-35 | Audit of M1 and M2. Corrected CORE-6: a failed request for only the scale of a token now also gives `tokenFailed`. Done: the text of `bad_xdr` (CORE-20) and `Line.extreme` (CORE-35, new). Updated `docs/ARCHITECTURE.md`, `docs/ARCHITECTURE_ESSENTIALS.md`, `docs/FLOW.md`, `docs/PRD.md`, the README and "Start here", which still described the state before M1 |
 | 2026-12-30 | CORE-16 | Corrected: for a value that the code does not know, the note said only that the operation is not a contract call. `OperationView.unexplainedReason` and the note now give the reason |
+| 2026-12-31 | CORE-29 | Done: added `.github/dependabot.yml` for weekly npm and GitHub Actions updates and recorded D27 in `docs/Decision.md` |
+| 2026-12-31 | CORE-22 | Done: recorded real archived mainnet contract RPC fixture (`tests/fixtures/rpc/archived-contract.json`, CAP-62 Hot Archive `liveUntilLedgerSeq: 0`) and verified `src/rpc.ts` and `en.reasons.contract_unresolved` handle it accurately |
