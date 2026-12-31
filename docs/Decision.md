@@ -296,3 +296,13 @@ Add it at the end, with the next free ID. Do not change the reason of an old ent
 - **Why:** A person signing a transaction must see its fee, memo and preconditions before signing. All values are already in the transaction XDR and need no network request.
 - **Cost:** Adds `conditions` to `TransactionView` and corresponding presentation in CLI and web.
 - **Reconsider when:** Never for safety-critical fields; display details may evolve with user testing.
+
+### D27 Watch `@stellar/stellar-sdk` and `axios` updates via Dependabot
+
+- **Date / status:** 2026-12-31, to be reviewed
+- **Decision:** Configure `.github/dependabot.yml` in `readback-core` for weekly npm and GitHub Actions update pull requests so new `@stellar/stellar-sdk` releases (including fixes for its pinned `axios` dependency) are surfaced automatically alongside GitHub security advisories.
+- **Context:** `@stellar/stellar-sdk` pins `axios` to an exact version (`B13`). Core does not call `axios`, but every consumer of `stellar-readback` installs it, and core cannot override `axios` independently without risking SDK breakage.
+- **Other options:** Manual periodic checks of npm advisories, or overriding `axios` via npm `overrides` (which does not propagate cleanly to downstream consumers of a library).
+- **Why:** Dependabot requires no extra runtime or dev dependencies, keeps `.github/workflows/ci.yml` at `contents: read`, and opens reviewable pull requests whenever `@stellar/stellar-sdk` ships a version that updates `axios`.
+- **Cost:** Weekly dependency pull requests to review and merge.
+- **Reconsider when:** `@stellar/stellar-sdk` drops `axios` or unpins its version range.

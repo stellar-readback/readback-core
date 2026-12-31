@@ -1,6 +1,7 @@
 // SEP 4.1 and PRD R12, S6 (createRpcResolver)
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readInvocation } from "../../src/index.ts";
+import { en, readInvocation } from "../../src/index.ts";
 import { createRpcResolver, fetchNetworkPassphrase, fetchWasm } from "../../src/rpc.ts";
 import { sendToken } from "../helpers/app.ts";
 import { addr, ALICE, APP, APP_HASH, BOB, contract, fnSpec, i128, type Json, PUBLIC, TESTNET, TOKEN, USDC, USDC_ISSUER, USDC_SAC, val, XLM_SAC } from "../helpers/build.ts";
@@ -194,5 +195,88 @@ describe("fetchNetworkPassphrase (CORE-12)", () => {
     const downFetch: typeof globalThis.fetch = () => Promise.reject(new Error("ECONNREFUSED"));
     const error = await expectReadbackError(fetchNetworkPassphrase({ rpcUrl: RPC_URL, fetch: downFetch }));
     expect(error.code).toBe("rpc_error");
+  });
+});
+
+describe("archived contract RPC response (CORE-22)", () => {
+  interface RecordedRpc {
+    date: string;
+    network: string;
+    contract: string;
+    request: { method: string; params: { keys: string[] } };
+    answer: {
+      jsonrpc: string;
+      id: number;
+      result: {
+        entries: { key: string; xdr: string; lastModifiedLedgerSeq: number; liveUntilLedgerSeq: number; extXdr?: string }[];
+        latestLedger: number;
+      };
+    };
+  }
+
+  const fixture = JSON.parse(
+    readFileSync(new URL("../fixtures/rpc/archived-contract.json", import.meta.url), "utf8"),
+  ) as RecordedRpc;
+  const EXPECTED_WASM_HASH = "18051456816b66f12e773a56f77c5794fac1b1fb7ab6e22d4fad5a412770f73e";
+
+  const replayFetch: typeof globalThis.fetch = async (_input, init) => {
+    const body = JSON.parse(String(init?.body ?? "{}")) as { method?: string; params?: { keys?: string[] } };
+    if (body.method === fixture.request.method && body.params?.keys?.[0] === fixture.request.params.keys[0]) {
+      return Response.json(fixture.answer);
+    }
+    return Response.json({ jsonrpc: "2.0", id: 1, result: { entries: [], latestLedger: fixture.answer.result.latestLedger } });
+  };
+
+  it("records a real archived contract instance (liveUntilLedgerSeq: 0) and resolves its Wasm hash", async () => {
+    expect(fixture.network).toBe(PUBLIC);
+    expect(fixture.answer.result.entries[0]?.liveUntilLedgerSeq).toBe(0);
+    const info = await resolver({ fetch: replayFetch }).contract(fixture.contract);
+    expect(info).toEqual({ kind: "wasm", wasmHash: EXPECTED_WASM_HASH, spec: null });
+  });
+
+  it("respects asOfLedger against the archived entry's lastModifiedLedgerSeq", async () => {
+    const modified = fixture.answer.result.entries[0]?.lastModifiedLedgerSeq ?? 0;
+    expect(await resolver({ fetch: replayFetch, asOfLedger: modified }).contract(fixture.contract))
+      .toEqual({ kind: "wasm", wasmHash: EXPECTED_WASM_HASH, spec: null });
+    expect(await resolver({ fetch: replayFetch, asOfLedger: modified - 1 }).contract(fixture.contract))
+      .toEqual({ kind: "unresolved", reason: "state_changed_since" });
+  });
+
+  it("returns spec_missing (not contract_unresolved) in readInvocation when the archived instance resolves but code is absent", async () => {
+    const descriptor = JSON.stringify({
+      version: 1,
+      wasm_hashes: [EXPECTED_WASM_HASH],
+      functions: { transfer: { intent: "Send tokens" } },
+    });
+    const view = await readInvocation(
+      { contract: fixture.contract, functionName: "transfer", args: [val(addr(ALICE)), val(addr(BOB)), val(i128(10))] },
+      {
+        networkPassphrase: PUBLIC,
+        resolver: resolver({ fetch: replayFetch }),
+        descriptors: { find: async (hash) => (hash === EXPECTED_WASM_HASH ? descriptor : null) },
+      },
+    );
+    expect(view.described).toBe(false);
+    if (view.described) throw new Error("expected raw view");
+    expect(view.reason).toBe("spec_missing");
+    expect(view.reasonText).toBe(en.reasons.spec_missing);
+  });
+
+  it("uses truthful wording for contract_unresolved when an RPC server returns no entry at all", async () => {
+    const emptyFetch: typeof globalThis.fetch = async () =>
+      Response.json({ jsonrpc: "2.0", id: 1, result: { entries: [], latestLedger: fixture.answer.result.latestLedger } });
+    const view = await readInvocation(
+      { contract: fixture.contract, functionName: "transfer", args: [val(addr(ALICE)), val(addr(BOB)), val(i128(10))] },
+      {
+        networkPassphrase: PUBLIC,
+        resolver: resolver({ fetch: emptyFetch }),
+        descriptors: { find: async () => null },
+      },
+    );
+    expect(view.described).toBe(false);
+    if (view.described) throw new Error("expected raw view");
+    expect(view.reason).toBe("contract_unresolved");
+    expect(view.reasonText).toBe(en.reasons.contract_unresolved);
+    expect(en.reasons.contract_unresolved).not.toMatch(/does not exist|not exist/i);
   });
 });
