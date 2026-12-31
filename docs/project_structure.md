@@ -21,7 +21,7 @@ This repo is one npm package, `stellar-readback`. It also holds the documents fo
 ├── LICENSE                    Apache-2.0
 ├── NOTICE                     Copyright, and the license of the public test cases
 ├── README.md                  What the library does and how to use it
-├── ROADMAP.md                 Remaining tasks. Every contribution updates it
+├── ROADMAP.md                 Remaining tasks. A maintainer updates it
 ├── SECURITY.md                How to report a security problem
 ├── docs/
 │   ├── ARCHITECTURE.md        Architecture of all four repos

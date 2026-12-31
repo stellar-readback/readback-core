@@ -2,7 +2,7 @@
 
 Quick reference for coding agents. Details: [ARCHITECTURE.md](ARCHITECTURE.md). Product rules: [PRD.md](PRD.md). What an agent must not touch: [Constraints.md](Constraints.md). Reasons: [Decision.md](Decision.md). Data flow: [FLOW.md](FLOW.md). Remaining work: [ROADMAP.md](../ROADMAP.md).
 
-Every contribution updates `ROADMAP.md` of its repo in the same pull request.
+A maintainer updates `ROADMAP.md` after a merge. A contribution does not change it.
 
 ## Repos ([detail](ARCHITECTURE.md#1-system-overview))
 

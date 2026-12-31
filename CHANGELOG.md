@@ -24,3 +24,4 @@
 - The largest 64-bit unsigned number has `extreme: "largest"`, because lending pools use it to ask for "all". `PhrasePack.largest` replaces its digits in a sentence.
 - `more` in a phrase repeats for each action, so the sentence of a lending pool call shows all actions, not only the first one.
 - Added a reusable conformance test kit (`kit/`) and `npm run conformance` script to run `tests/fixtures/public-cases` against any JavaScript or TypeScript reader and report `pass`, `fail`, or `not_supported`.
+- Simpler rules for contributors: one block of setup commands, and no change of `ROADMAP.md` in a pull request.

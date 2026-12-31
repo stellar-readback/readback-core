@@ -3,6 +3,12 @@
   "version": "0.1.0",
   "description": "Shows what a Stellar contract call does, in clear text, or shows the raw call with a reason.",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/stellar-readback/readback-core.git"
+  },
+  "homepage": "https://stellar-readback.vercel.app",
+  "bugs": "https://github.com/stellar-readback/readback-core/issues",
   "author": "readback contributors",
   "type": "module",
   "engines": {
