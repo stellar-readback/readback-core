@@ -397,6 +397,47 @@ describe("batching, contract limits, and cancellation (CORE-18)", () => {
     }
   });
 
+  /** Changes the answer of the server for one ledger entry. */
+  const corrupt = (change: (entry: { key: string; xdr: string }) => void): void => {
+    const send = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+      const body = await (await send(input, init)).json() as { result?: { entries?: { key: string; xdr: string }[] } };
+      body.result?.entries?.forEach(change);
+      return Response.json(body);
+    });
+  };
+
+  it.each(["code with a different hash", "an instance that cannot be read"])("%s affects only its own contract", async (damage) => {
+    const [good, bad] = [uniqueContract("isolate", 0), uniqueContract("isolate", 1)];
+    const other = wasmWithSpec([fnSpec("other", [])]);
+    rpc.instance(good, { wasm: rpc.code(WASM) });
+    rpc.instance(bad, { wasm: rpc.code(other) });
+    const badId = Buffer.from(StrKey.decodeContract(bad));
+    corrupt((entry) => {
+      if (damage === "an instance that cannot be read") {
+        if (Buffer.from(entry.key, "base64").includes(badId)) entry.xdr = "AAAA";
+        return;
+      }
+      const bytes = Buffer.from(entry.xdr, "base64");
+      const at = bytes.indexOf(Buffer.from(other));
+      if (at < 0) return;
+      bytes.writeUInt8(bytes.readUInt8(at + other.length - 1) ^ 1, at + other.length - 1);
+      entry.xdr = bytes.toString("base64");
+    });
+    const one = resolver();
+    const found = await one.contracts?.([good, bad]);
+    expect(found?.get(good)).toMatchObject({ kind: "wasm" });
+    expect(found?.has(bad)).toBe(false);
+    expect((await expectReadbackError(one.contract(bad))).code).toBe("rpc_error");
+
+    const view = await readTransaction(
+      envelope([good, bad].map((id) => invokeOp({ contract: id, fn: "hello", args: [addr(BOB)] })), ALICE),
+      { networkPassphrase: PUBLIC, resolver: resolver(), descriptors: { find: async () => null } },
+    );
+    expect(view.operations.map(({ invocation }) => invocation?.described === false && invocation.reason))
+      .toEqual(["no_descriptor", "contract_unresolved"]);
+  });
+
   it("cancels cleanly with ReadbackError('aborted') when AbortSignal is aborted", async () => {
     const hash = rpc.code(WASM);
     rpc.instance(APP, { wasm: hash });

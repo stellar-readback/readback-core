@@ -81,10 +81,21 @@ export async function findTransaction(options: RequestOptions, hash: string): Pr
   return { status: "found", envelopeXdr: result.envelopeXdr, ledger: result.ledger, successful: result.status === "SUCCESS" };
 }
 
-/** Fetches multiple ledger entries in batched `getLedgerEntries` requests (up to 200 keys per request). */
-async function ledgerEntries(options: RequestOptions, keys: xdr.LedgerKey[]): Promise<Map<string, LedgerEntry>> {
+function decodeEntry(text: string, changedAt: unknown): LedgerEntry | ReadbackError {
+  try {
+    return { data: xdr.LedgerEntryData.fromXdr(text, "base64") as xdr.LedgerEntryData, changedAt: Number(changedAt) };
+  } catch (cause) {
+    return new ReadbackError("rpc_error", "The RPC server gave a ledger entry that cannot be read.", { cause });
+  }
+}
+
+/**
+ * Fetches multiple ledger entries in batched `getLedgerEntries` requests (up to 200 keys per request).
+ * An entry that cannot be read is an error in the map, so that it does not affect the other entries.
+ */
+async function ledgerEntries(options: RequestOptions, keys: xdr.LedgerKey[]): Promise<Map<string, LedgerEntry | ReadbackError>> {
   const unique = [...new Set(keys.map((key) => key.toXdr("base64")))];
-  const entries = new Map<string, LedgerEntry>();
+  const entries = new Map<string, LedgerEntry | ReadbackError>();
   for (let i = 0; i < unique.length; i += BATCH_SIZE) {
     checkAborted(options.signal);
     const chunk = unique.slice(i, i + BATCH_SIZE);
@@ -92,16 +103,16 @@ async function ledgerEntries(options: RequestOptions, keys: xdr.LedgerKey[]): Pr
       entries?: { key: string; xdr: string; lastModifiedLedgerSeq: number }[] | null;
     } | null;
     for (const found of result?.entries ?? []) {
-      const data = xdr.LedgerEntryData.fromXdr(found.xdr, "base64") as xdr.LedgerEntryData;
-      entries.set(found.key, { data, changedAt: Number(found.lastModifiedLedgerSeq) });
+      entries.set(found.key, decodeEntry(found.xdr, found.lastModifiedLedgerSeq));
     }
   }
   return entries;
 }
 
 async function ledgerEntry(options: RequestOptions, key: xdr.LedgerKey): Promise<LedgerEntry | null> {
-  const wanted = key.toXdr("base64");
-  return (await ledgerEntries(options, [key])).get(wanted) ?? null;
+  const found = (await ledgerEntries(options, [key])).get(key.toXdr("base64"));
+  if (found instanceof ReadbackError) throw found;
+  return found ?? null;
 }
 
 /** Reads the network passphrase that the RPC server serves. */
@@ -126,7 +137,8 @@ function contractCodeKey(hash: string): xdr.LedgerKey {
   return xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: xdr.Hash.fromXdr(hash, "hex") as xdr.Hash }));
 }
 
-function verifiedWasm(found: LedgerEntry | undefined, hash: string): Uint8Array | null {
+function verifiedWasm(found: LedgerEntry | ReadbackError | undefined, hash: string): Uint8Array | null {
+  if (found instanceof ReadbackError) throw found;
   if (found?.data.type !== "contractCode") return null;
   const { code } = found.data.contractCode;
   if (wasmHash(code) !== hash.toLowerCase()) {
@@ -168,11 +180,14 @@ export function createRpcResolver(options: RpcOptions): Resolver {
   const unresolved: ContractInfo = { kind: "unresolved", reason: "contract_unresolved" };
   const changed: ContractInfo = { kind: "unresolved", reason: "state_changed_since" };
 
-  /** Resolves many contracts at once using batched `getLedgerEntries` requests. */
-  const contracts = async (ids: string[]): Promise<Map<string, ContractInfo>> => {
+  /**
+   * Resolves many contracts at once using batched `getLedgerEntries` requests. A failed request throws.
+   * A bad entry in an answer is an error for its own contract only.
+   */
+  const resolveAll = async (ids: string[]): Promise<Map<string, ContractInfo | ReadbackError>> => {
     checkAborted(options.signal);
     const unique = [...new Set(ids)];
-    const results = new Map<string, ContractInfo>();
+    const results = new Map<string, ContractInfo | ReadbackError>();
     if (unique.length === 0) return results;
 
     // 1. Fetch all contract instances in batched getLedgerEntries requests.
@@ -190,6 +205,10 @@ export function createRpcResolver(options: RpcOptions): Resolver {
     const pendingExternal = new Map<string, { key: xdr.LedgerKey; keyB64: string }>();
     for (const id of unique) {
       const entry = fetchedInstances.get(keyById.get(id) ?? "");
+      if (entry instanceof ReadbackError) {
+        results.set(id, entry);
+        continue;
+      }
       if (entry?.data.type !== "contractData") {
         results.set(id, unresolved);
         continue;
@@ -228,6 +247,10 @@ export function createRpcResolver(options: RpcOptions): Resolver {
       const fetchedTags = await ledgerEntries(options, [...pendingExternal.values()].map((item) => item.key));
       for (const [id, { keyB64 }] of pendingExternal) {
         const entry = fetchedTags.get(keyB64);
+        if (entry instanceof ReadbackError) {
+          results.set(id, entry);
+          continue;
+        }
         if (entry?.data.type !== "contractData" || entry.data.contractData.val.type !== "scvBytes") {
           results.set(id, unresolved);
           continue;
@@ -246,24 +269,42 @@ export function createRpcResolver(options: RpcOptions): Resolver {
     }
 
     // 3. Batch-fetch all uncached Wasm code entries, verifying each hash against the returned bytes.
+    const badCode = new Map<string, ReadbackError>();
     const uncachedHashes = [...new Set(pendingWasm.values())].filter((hash) => !specs.has(hash));
     if (uncachedHashes.length > 0) {
       const codeKeys = uncachedHashes.map((hash) => ({ hash, key: contractCodeKey(hash) }));
       const fetchedCode = await ledgerEntries(options, codeKeys.map((item) => item.key));
       for (const { hash, key } of codeKeys) {
-        const code = verifiedWasm(fetchedCode.get(key.toXdr("base64")), hash);
-        specs.set(hash, Promise.resolve(code && specFromWasm(code)));
+        try {
+          const code = verifiedWasm(fetchedCode.get(key.toXdr("base64")), hash);
+          specs.set(hash, Promise.resolve(code && specFromWasm(code)));
+        } catch (error) {
+          if (!(error instanceof ReadbackError)) throw error;
+          badCode.set(hash, error); // not in the cache, so that a later read asks again
+        }
       }
     }
 
     for (const [id, hash] of pendingWasm) {
-      results.set(id, { kind: "wasm", wasmHash: hash, spec: await specOf(hash) });
+      results.set(id, badCode.get(hash) ?? { kind: "wasm", wasmHash: hash, spec: await specOf(hash) });
     }
     return results;
   };
 
-  const contract = async (id: string): Promise<ContractInfo> =>
-    (await contracts([id])).get(id) ?? unresolved;
+  /** A contract with a bad entry is not in the map. The caller then asks for it with `contract()`, which gives the error. */
+  const contracts = async (ids: string[]): Promise<Map<string, ContractInfo>> => {
+    const good = new Map<string, ContractInfo>();
+    for (const [id, info] of await resolveAll(ids)) {
+      if (!(info instanceof ReadbackError)) good.set(id, info);
+    }
+    return good;
+  };
+
+  const contract = async (id: string): Promise<ContractInfo> => {
+    const info = (await resolveAll([id])).get(id) ?? unresolved;
+    if (info instanceof ReadbackError) throw info;
+    return info;
+  };
 
   const call = async (id: string, functionName: string): Promise<xdr.ScVal | null> => {
     const envelope = xdr.TransactionEnvelope.fromJson({
