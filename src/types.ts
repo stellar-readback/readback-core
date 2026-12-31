@@ -86,7 +86,10 @@ export interface TokenMetadata {
 
 export interface Resolver {
   contract(id: string): Promise<ContractInfo>;
-  /** Optional batched lookup for many contract IDs at once. */
+  /**
+   * Optional batched lookup for many contract IDs at once. Leave out a contract that cannot be read:
+   * Readback then calls `contract()` for it. Throw only if the full request failed.
+   */
   contracts?(ids: string[]): Promise<Map<string, ContractInfo>>;
   /** Zero or more sources for one token. */
   token(id: string): Promise<TokenMetadata[]>;

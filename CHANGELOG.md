@@ -18,3 +18,4 @@
 - Batches `getLedgerEntries` contract resolution in `createRpcResolver` (`Resolver.contracts`), enforces a default 200-contract limit (`too_many_contracts`), supports `AbortSignal` cancellation (`ReadbackError("aborted")`), and exports `fetchLatestLedger` from `stellar-readback/rpc`.
 - Kept only the four built-in Stellar asset intents in `en.intents` (removed `"Swap tokens"`).
 - Added packed tarball verification (`npm run test:package`) and sibling CI checks.
+- One bad ledger entry from the RPC server affects only its own contract, and not the full batch.
