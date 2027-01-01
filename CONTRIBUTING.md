@@ -2,13 +2,25 @@
 
 Thank you for your interest. Small changes are welcome, and corrections of words are as useful as code.
 
-1. Look at [ROADMAP.md](ROADMAP.md) and the open issues, or open one. For a large change, open an issue before you start.
-2. Make your change on a branch.
+1. Choose an open issue, and write a comment that you want to do it. A maintainer gives it to you. For a small correction, no issue is necessary. For a large change with no issue, open one before you start.
+2. Fork this repo, and make your change on a branch.
 3. Run the checks below.
-4. Update [ROADMAP.md](ROADMAP.md) in the same pull request. Tick the task, add new tasks that you found, correct the status and add a line to the change log. If there is no effect on the roadmap, say so in the pull request.
-5. Open a pull request. Say what you changed and how you checked it.
+4. Open a pull request. Say what you changed and how you checked it.
+
+You do not need to change `ROADMAP.md`. A maintainer updates it after the merge, so pull requests do not conflict there. If you find a different problem, open an issue for it.
+
+If something is not clear, ask in the issue.
 
 For the place of each file, see [project structure](docs/project_structure.md). If you use an AI agent, it must follow [AGENTS.md](AGENTS.md) and [Constraints.md](docs/Constraints.md).
+
+## Set up
+
+You need Node 22.18 or later.
+
+```sh
+git clone https://github.com/<your name>/readback-core
+cd readback-core && npm ci
+```
 
 ## Checks
 

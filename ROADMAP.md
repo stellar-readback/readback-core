@@ -4,13 +4,12 @@ This file has the overall plan for the four repos, and the tasks of `readback-co
 
 ## How to update this file
 
-Every contribution updates this file in the same pull request:
+A maintainer updates this file after a merge. A contribution does not change it, so pull requests do not conflict here. For each merge:
 
 1. Tick the task when each point in "Done when" is true. If only a part is complete, do not tick it. Write below the task what remains.
 2. Add a task for each new problem that you found. Use the next free number. Never use a number again, also after you remove a task.
 3. Correct the count in "Status", and each "Depends on" that changed.
 4. Add a line to the change log at the end.
-5. If your change has no effect on the roadmap, say so in the pull request.
 
 If a task belongs to a different repo, add it to the roadmap of that repo.
 If a new problem gets a number in section 12 of `docs/ARCHITECTURE.md`, add it to the coverage map too.
@@ -136,7 +135,7 @@ A result must not hide a value, and an error must not look like a fact. This com
 
 - [ ] **CORE-3: Turn on private vulnerability reports**
   - What: Turn on "Private vulnerability reporting" in the security settings of all four repos. Name the person who reads the reports.
-  - Why: `SECURITY.md` tells people to use "Report a vulnerability". On 30 December 2026 this setting was off in all four repos, so the button is not there.
+  - Why: `SECURITY.md` tells people to use "Report a vulnerability". On 31 December 2026 the setting was turned on in all four repos. The name of the person is not written yet.
   - Owner: person. Size: small. Depends on: nothing.
   - Done when: A person who is not a maintainer sees the button "Report a vulnerability" in each repo.
 
@@ -525,3 +524,4 @@ The questions are in [section 9 of the PRD](docs/PRD.md#9-open-product-questions
 | 2026-12-31 | CORE-36..38 | Explained path payments and offers (CORE-36), gave a network failure its own reason `contract_source_failed` (CORE-37), and corrected the largest unsigned number and the sentence with only the first action (CORE-38). Added D31. Removed old statements from section 8 of the PRD and added a second measurement |
 | 2026-12-31 | CORE-39 | CI selects the branch of each sibling. Corrected two old statements about the CI in `AGENTS.md` and `docs/ARCHITECTURE.md` |
 | 2026-12-31 | None | Added reusable conformance test kit (`kit/`) and `npm run conformance` for running `tests/fixtures/public-cases` against any JS/TS reader |
+| 2026-12-31 | CORE-3 | Contributors do not change this file now. Added setup steps, a picture or an example, and links to the README and `CONTRIBUTING.md`. Private security reports are on in the four repos. CORE-3 stays open until a person is named |
