@@ -60,8 +60,9 @@ function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw new ReadbackError("aborted", "Reading was cancelled.", { cause: signal.reason });
 }
 
-function isAbortedError(error: unknown, signal?: AbortSignal): boolean {
-  return (error instanceof ReadbackError && error.code === "aborted") || Boolean(signal?.aborted);
+function rethrowIfAborted(error: unknown, signal?: AbortSignal): void {
+  if (error instanceof ReadbackError && error.code === "aborted") throw error;
+  if (signal?.aborted) throw new ReadbackError("aborted", "Reading was cancelled.", { cause: error });
 }
 
 /** One read. It asks the resolver and the descriptor source only one time for each item. */
@@ -119,11 +120,7 @@ class Reader {
         if (info) this.contracts.set(id, Promise.resolve(this.toResolved(id, info)));
       }
     } catch (error) {
-      if (isAbortedError(error, this.ctx.signal)) {
-        throw error instanceof ReadbackError && error.code === "aborted"
-          ? error
-          : new ReadbackError("aborted", "Reading was cancelled.", { cause: error });
-      }
+      rethrowIfAborted(error, this.ctx.signal);
       for (const id of allowed) {
         this.contracts.set(id, Promise.resolve({ kind: "unresolved", reason: "contract_source_failed" }));
       }
@@ -138,11 +135,7 @@ class Reader {
       try {
         info = await this.ctx.resolver.contract(contract);
       } catch (error) {
-        if (isAbortedError(error, this.ctx.signal)) {
-          throw error instanceof ReadbackError && error.code === "aborted"
-            ? error
-            : new ReadbackError("aborted", "Reading was cancelled.", { cause: error });
-        }
+        rethrowIfAborted(error, this.ctx.signal);
         return { kind: "unresolved", reason: "contract_source_failed" };
       }
       throwIfAborted(this.ctx.signal);
@@ -480,6 +473,7 @@ export async function readTransaction(envelopeXdr: string, ctx: ReadContext): Pr
   let sourceMuxed: xdr.MuxedAccount;
   let account: string;
   let operations: xdr.Operation[];
+  let sorobanData: xdr.SorobanTransactionData | null = null;
   if (envelope.type === "envelopeTypeTxV0") {
     const { tx } = envelope.v0;
     sourceMuxed = xdr.MuxedAccount.keyTypeEd25519(tx.sourceAccountEd25519);
@@ -498,6 +492,7 @@ export async function readTransaction(envelopeXdr: string, ctx: ReadContext): Pr
     source = String(tx.sourceAccount.toJson());
     account = underlyingAddress(tx.sourceAccount);
     operations = tx.operations;
+    sorobanData = tx.ext.type === "sorobanData" ? tx.ext.sorobanData : null;
   }
 
   const reader = new Reader(ctx);
@@ -527,7 +522,7 @@ export async function readTransaction(envelopeXdr: string, ctx: ReadContext): Pr
     } else {
       const { value } = op.body;
       if (value !== null && value !== undefined) view.raw = jsonLines(value.toJson());
-      const explained = explainOperation(op.body, opSourceMuxed);
+      const explained = explainOperation(op.body, opSourceMuxed, sorobanData);
       if (explained?.explained) view.explanation = explained.operation;
       else if (explained) {
         view.unexplainedReason = explained.reason;
