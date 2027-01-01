@@ -24,6 +24,9 @@ export interface RpcOptions {
 type RequestOptions = Pick<RpcOptions, "rpcUrl" | "fetch" | "signal">;
 
 const TIMEOUT_MS = 15_000;
+const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
+const MAX_RETRY_AFTER_MS = 3_000;
+const DEFAULT_RETRY_DELAY_MS = 250;
 /** Maximum ledger keys per getLedgerEntries batch request. */
 const BATCH_SIZE = 200;
 /** An account of zeros. A simulation needs a source account, but the account does not have to exist. */
@@ -33,26 +36,73 @@ function checkAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw new ReadbackError("aborted", "Reading was cancelled.", { cause: signal.reason });
 }
 
-/** One JSON-RPC request. It throws `ReadbackError` with the code `rpc_error`, or `aborted` if cancelled. */
+function parseRetryAfter(header: string | null): number {
+  if (!header) return DEFAULT_RETRY_DELAY_MS;
+  const trimmed = header.trim();
+  if (/^\d+$/.test(trimmed)) {
+    return Math.min(MAX_RETRY_AFTER_MS, Number(trimmed) * 1000);
+  }
+  const dateMs = Date.parse(trimmed);
+  if (!Number.isNaN(dateMs)) {
+    return Math.min(MAX_RETRY_AFTER_MS, Math.max(0, dateMs - Date.now()));
+  }
+  return DEFAULT_RETRY_DELAY_MS;
+}
+
+function waitForRetry(ms: number, signal?: AbortSignal): Promise<void> {
+  checkAborted(signal);
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      reject(new ReadbackError("aborted", "Reading was cancelled.", { cause: signal?.reason }));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+/** One JSON-RPC request. Retries once on 429/502/503/504 within the shared timeout. */
 export async function rpcRequest(
   options: RequestOptions, method: string, params: object,
 ): Promise<unknown> {
   checkAborted(options.signal);
   const send = options.fetch ?? globalThis.fetch;
-  const signal = options.signal
-    ? AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), options.signal])
-    : AbortSignal.timeout(TIMEOUT_MS);
+  const deadline = Date.now() + TIMEOUT_MS;
   let body: unknown;
   try {
-    const response = await send(options.rpcUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-      signal,
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    body = await response.json();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      checkAborted(options.signal);
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) throw new Error("Timed out");
+      const signal = options.signal
+        ? AbortSignal.any([AbortSignal.timeout(remaining), options.signal])
+        : AbortSignal.timeout(remaining);
+      const response = await send(options.rpcUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+        signal,
+      });
+      if (response.ok) {
+        body = await response.json();
+        break;
+      }
+      if (attempt === 0 && RETRYABLE_STATUSES.has(response.status)) {
+        const delayMs = parseRetryAfter(response.headers.get("retry-after"));
+        const remainingForWait = deadline - Date.now();
+        if (remainingForWait <= 0) throw new Error(`HTTP ${response.status}`);
+        await waitForRetry(Math.min(delayMs, remainingForWait), options.signal);
+        if (deadline - Date.now() <= 0) throw new Error(`HTTP ${response.status}`);
+        continue;
+      }
+      throw new Error(`HTTP ${response.status}`);
+    }
   } catch (cause) {
+    if (cause instanceof ReadbackError && cause.code === "aborted") throw cause;
     if (options.signal?.aborted) throw new ReadbackError("aborted", "Reading was cancelled.", { cause });
     throw new ReadbackError("rpc_error", `The RPC server did not give a usable answer to ${method}.`, { cause });
   }
