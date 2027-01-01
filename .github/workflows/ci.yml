@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm run typecheck
       - run: npm run lint
@@ -82,13 +82,13 @@ jobs:
           node-version: 22
       - name: Build readback-core
         working-directory: readback-core
-        run: npm ci && npm run build
+        run: npm ci --ignore-scripts && npm run build
       - name: Check readback-cli
         working-directory: readback-cli
-        run: npm ci && npm run build && npm run typecheck && npm test
+        run: npm ci --ignore-scripts && npm run build && npm run typecheck && npm test
       - name: Check readback-labels
         working-directory: readback-labels
-        run: npm ci && npm run build && npm run typecheck && npm test && npm run check
+        run: npm ci --ignore-scripts && npm run build && npm run typecheck && npm test && npm run check
       - name: Check readback-web
         working-directory: readback-web
-        run: npm ci && npm run typecheck && npm test
+        run: npm ci --ignore-scripts && npm run typecheck && npm test
