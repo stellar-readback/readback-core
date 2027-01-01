@@ -53,7 +53,19 @@ describe("claimable balances (#19)", () => {
       expect(exp.amount.formatted).toBe("922337203685.4775807");
       expect(exp.claimants).toHaveLength(2);
       expect(exp.claimants[0]?.predicate).toEqual({ kind: "unconditional" });
-      expect(exp.claimants[1]?.predicate.kind).toBe("and");
+      expect(exp.claimants[1]?.predicate).toEqual({
+        kind: "and",
+        predicates: [
+          { kind: "before_absolute_time", timestamp: "1735689600", formatted: "2025-01-01T00:00:00Z" },
+          {
+            kind: "or",
+            predicates: [
+              { kind: "before_relative_time", seconds: "3600", formatted: "1h" },
+              { kind: "not", predicate: { kind: "before_relative_time", seconds: "60", formatted: "1m" } },
+            ],
+          },
+        ],
+      });
     }
   });
 

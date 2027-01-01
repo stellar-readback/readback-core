@@ -1,3 +1,4 @@
+import { bytesToHex } from "@noble/hashes/utils.js";
 import type * as xdr from "@stellar/stellar-sdk/xdr";
 import { accountRef, type AccountRef, type OperationResult } from "./shared.ts";
 
@@ -6,23 +7,22 @@ export interface ManageDataView {
   account: AccountRef;
   name: string;
   action: "set" | "delete";
-  /** Null when deleting the entry. Text if all bytes are valid printable UTF-8, otherwise lowercase hex. */
+  /** Null when deleting the entry. Text if all characters are valid UTF-8 and visible or a space, otherwise lowercase hex. */
   value: { encoding: "text" | "hex"; text: string } | null;
 }
 
 const utf8 = new TextDecoder("utf-8", { fatal: true });
-// Reject ASCII control chars (0x00-0x1f, 0x7f) and C1 control chars (0x80-0x9f).
-// eslint-disable-next-line no-control-regex
-const CONTROL_CHARS = /[\x00-\x1f\x7f-\x9f]/;
+/** Control, format (for example a change of the text direction), unassigned and line separator characters. A person cannot see them. */
+const NOT_PRINTABLE = /[\p{C}\p{Zl}\p{Zp}]/u;
 
 function formatDataValue(bytes: Uint8Array): { encoding: "text" | "hex"; text: string } {
   try {
     const text = utf8.decode(bytes);
-    if (!CONTROL_CHARS.test(text)) return { encoding: "text", text };
+    if (!NOT_PRINTABLE.test(text)) return { encoding: "text", text };
   } catch {
     // Non-UTF-8 bytes fall back to hex.
   }
-  return { encoding: "hex", text: Buffer.from(bytes).toString("hex") };
+  return { encoding: "hex", text: bytesToHex(bytes) };
 }
 
 /** Explains a classic `manageData` operation. Does not infer any application-specific purpose. */

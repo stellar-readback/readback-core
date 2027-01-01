@@ -1,5 +1,5 @@
 // Tests manageData explanation (readback-core issue #18).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readTransaction } from "../../../src/index.ts";
 import { ALICE, context, envelope, type Json } from "../../helpers/build.ts";
 
@@ -47,5 +47,27 @@ describe("manageData (#18)", () => {
       action: "set",
       value: { encoding: "hex", text: "ff00fe01" },
     });
+  });
+
+  it("shows hex for text with characters that a person cannot see", async () => {
+    for (const text of ["pay \u202Eevil", "a\u200Bb", "a\u2028b"]) {
+      const hex = Buffer.from(text).toString("hex");
+      const op: Json = { source_account: null, body: { manage_data: { data_name: "note", data_value: hex } } };
+      const view = await readTransaction(envelope([op], ALICE), context());
+      expect(view.operations[0]?.explanation).toMatchObject({ value: { encoding: "hex", text: hex } });
+    }
+  });
+
+  it("reads non-text bytes in a browser, which has no Buffer", async () => {
+    const op: Json = { source_account: null, body: { manage_data: { data_name: "binary", data_value: "ff01" } } };
+    const text = envelope([op], ALICE);
+    const ctx = context();
+    vi.stubGlobal("Buffer", undefined);
+    try {
+      const view = await readTransaction(text, ctx);
+      expect(view.operations[0]?.explanation).toMatchObject({ value: { encoding: "hex", text: "ff01" } });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
