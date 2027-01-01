@@ -60,9 +60,8 @@ function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw new ReadbackError("aborted", "Reading was cancelled.", { cause: signal.reason });
 }
 
-function rethrowIfAborted(error: unknown, signal?: AbortSignal): void {
-  if (error instanceof ReadbackError && error.code === "aborted") throw error;
-  if (signal?.aborted) throw new ReadbackError("aborted", "Reading was cancelled.", { cause: error });
+function isAbortedError(error: unknown, signal?: AbortSignal): boolean {
+  return (error instanceof ReadbackError && error.code === "aborted") || Boolean(signal?.aborted);
 }
 
 /** One read. It asks the resolver and the descriptor source only one time for each item. */
@@ -120,7 +119,11 @@ class Reader {
         if (info) this.contracts.set(id, Promise.resolve(this.toResolved(id, info)));
       }
     } catch (error) {
-      rethrowIfAborted(error, this.ctx.signal);
+      if (isAbortedError(error, this.ctx.signal)) {
+        throw error instanceof ReadbackError && error.code === "aborted"
+          ? error
+          : new ReadbackError("aborted", "Reading was cancelled.", { cause: error });
+      }
       for (const id of allowed) {
         this.contracts.set(id, Promise.resolve({ kind: "unresolved", reason: "contract_source_failed" }));
       }
@@ -135,7 +138,11 @@ class Reader {
       try {
         info = await this.ctx.resolver.contract(contract);
       } catch (error) {
-        rethrowIfAborted(error, this.ctx.signal);
+        if (isAbortedError(error, this.ctx.signal)) {
+          throw error instanceof ReadbackError && error.code === "aborted"
+            ? error
+            : new ReadbackError("aborted", "Reading was cancelled.", { cause: error });
+        }
         return { kind: "unresolved", reason: "contract_source_failed" };
       }
       throwIfAborted(this.ctx.signal);
