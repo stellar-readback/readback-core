@@ -10,7 +10,10 @@ This repo is one npm package, `stellar-readback`. It also holds the documents fo
 │   ├── ISSUE_TEMPLATE/        Forms for a problem and an idea
 │   ├── dependabot.yml         Weekly npm and GitHub Actions update checks
 │   ├── pull_request_template.md
-│   └── workflows/ci.yml       Build, types, lint and tests
+│   └── workflows/
+│       ├── ci.yml             Build, types, lint and tests
+│       ├── malware.yml        Starts the malware check for a pull request and each week
+│       └── malware-scan.yml   The steps of that check, for all four repos
 ├── .editorconfig              Text format: UTF-8, LF, two spaces
 ├── .gitignore                 Files that git ignores
 ├── AGENTS.md                  Instructions for coding agents
@@ -34,6 +37,7 @@ This repo is one npm package, `stellar-readback`. It also holds the documents fo
 ├── eslint.config.js           Lint rules
 ├── package.json               Two entry points: "." and "./rpc"
 ├── package-lock.json
+├── security/                  The malware check of pull requests. Not in the npm package
 ├── src/
 │   ├── index.ts               Public exports of the main entry
 │   ├── types.ts               Public types, SEP_COMMIT, ReadbackError

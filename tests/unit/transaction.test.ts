@@ -1,5 +1,5 @@
 // PRD R1, R2, R13 and S4: readTransaction, readAuthPreimage and bad XDR
-import { Keypair, xdr } from "@stellar/stellar-sdk";
+import { Keypair, StrKey, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 import { readAuthPreimage, ReadbackError, readTransaction, SEP_COMMIT } from "../../src/index.ts";
 import {
@@ -15,11 +15,15 @@ it("records the SEP commit", () => {
 
 describe("operations", () => {
   it("an explained classic payment has explanation and raw, and an unexplained classic operation has a note and raw", async () => {
-    const manageData: Json = {
+    const unexplained: Json = {
       source_account: null,
-      body: { manage_data: { data_name: "note", data_value: null } },
+      body: {
+        clawback_claimable_balance: {
+          balance_id: StrKey.encodeClaimableBalance(Buffer.concat([Buffer.from([0]), Buffer.alloc(32, 0x01)])),
+        },
+      },
     };
-    const view = await readTransaction(envelope([paymentOp(BOB, "10000000"), manageData]), context());
+    const view = await readTransaction(envelope([paymentOp(BOB, "10000000"), unexplained]), context());
     expect(view.source).toBe(ALICE);
     expect(view.feeSource).toBeUndefined();
     expect(view.operations).toHaveLength(2);

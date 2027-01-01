@@ -484,6 +484,7 @@ export async function readTransaction(envelopeXdr: string, ctx: ReadContext): Pr
   let sourceMuxed: xdr.MuxedAccount;
   let account: string;
   let operations: xdr.Operation[];
+  let sorobanData: xdr.SorobanTransactionData | null = null;
   if (envelope.type === "envelopeTypeTxV0") {
     const { tx } = envelope.v0;
     sourceMuxed = xdr.MuxedAccount.keyTypeEd25519(tx.sourceAccountEd25519);
@@ -502,6 +503,7 @@ export async function readTransaction(envelopeXdr: string, ctx: ReadContext): Pr
     source = String(tx.sourceAccount.toJson());
     account = underlyingAddress(tx.sourceAccount);
     operations = tx.operations;
+    sorobanData = tx.ext.type === "sorobanData" ? tx.ext.sorobanData : null;
   }
 
   const reader = new Reader(ctx);
@@ -531,7 +533,7 @@ export async function readTransaction(envelopeXdr: string, ctx: ReadContext): Pr
     } else {
       const { value } = op.body;
       if (value !== null && value !== undefined) view.raw = jsonLines(value.toJson());
-      const explained = explainOperation(op.body, opSourceMuxed);
+      const explained = explainOperation(op.body, opSourceMuxed, sorobanData);
       if (explained?.explained) view.explanation = explained.operation;
       else if (explained) {
         view.unexplainedReason = explained.reason;
