@@ -64,6 +64,13 @@ function isAbortedError(error: unknown, signal?: AbortSignal): boolean {
   return (error instanceof ReadbackError && error.code === "aborted") || Boolean(signal?.aborted);
 }
 
+function cancelledError(error: unknown, signal?: AbortSignal): ReadbackError | null {
+  if (!isAbortedError(error, signal)) return null;
+  return error instanceof ReadbackError && error.code === "aborted"
+    ? error
+    : new ReadbackError("aborted", "Reading was cancelled.", { cause: error });
+}
+
 /** One read. It asks the resolver and the descriptor source only one time for each item. */
 class Reader {
   private readonly ctx: ReadContext;
@@ -119,11 +126,8 @@ class Reader {
         if (info) this.contracts.set(id, Promise.resolve(this.toResolved(id, info)));
       }
     } catch (error) {
-      if (isAbortedError(error, this.ctx.signal)) {
-        throw error instanceof ReadbackError && error.code === "aborted"
-          ? error
-          : new ReadbackError("aborted", "Reading was cancelled.", { cause: error });
-      }
+      const cancelled = cancelledError(error, this.ctx.signal);
+      if (cancelled) throw cancelled;
       for (const id of allowed) {
         this.contracts.set(id, Promise.resolve({ kind: "unresolved", reason: "contract_source_failed" }));
       }
