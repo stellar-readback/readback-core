@@ -21,6 +21,12 @@ One time each week, and when a maintainer starts it, the check compares all pack
 
 A branch in this repo needs write access, so "a maintainer must look" is only a warning there.
 
+## The rule on GitHub
+
+GitHub blocks the event `pull_request_target` in public repos. The organization has one Actions policy, "Malware check on pull requests", that permits it only for `.github/workflows/malware.yml` in the four repos. Without this policy, the check does not start.
+
+The event is dangerous if a job runs code of a pull request. Never add a step to this check that installs, builds or runs a file of the change, and do not give it a secret or more rights.
+
 ## Limits
 
 No scanner finds all malware. A person must read each change before a merge, also when this check passes.
