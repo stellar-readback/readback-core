@@ -71,7 +71,7 @@ for (const { invocation } of view.operations) {
 | `validateDescriptor(document, spec)` | Compares a label file with a contract interface |
 | `toSentence(view, phrases)` | Makes one sentence |
 
-`stellar-readback/rpc` reads contracts from a Stellar RPC server. It sends contract IDs, ledger keys and transaction hashes. It never sends the transaction itself.
+`stellar-readback/rpc` reads contracts from a Stellar RPC server. It sends contract IDs, ledger keys and transaction hashes. It never sends the transaction itself. If the server answers with HTTP 429, 502, 503 or 504, it retries once within the request timeout (following `Retry-After` up to 3 seconds).
 
 ## What to show to a person
 
@@ -85,7 +85,7 @@ for (const { invocation } of view.operations) {
 
 ## Limits
 
-- Readback explains contract calls and these classic operations: payment, path payment, offer, new account, trustline, account settings and account merge. For each other operation, it shows the contents and says that it does not explain them.
+- Readback explains contract calls and 23 classic operations: payment, path payments, sell/buy/passive offers, new account, trustline, account settings, account merge, manage data, claimable balances, trustline flags, clawback, reserve sponsorship, liquidity pool deposit/withdraw, Soroban footprint TTL/restore, and bump sequence. For each other operation, it shows the raw contents and says that it does not explain them.
 - An RPC server gives only the current state of a contract. For a transaction that already ran, Readback shows the raw call if the contract changed in a later ledger. If it changed in the same ledger, the order is not known, and Readback uses the current state.
 - The data that a wallet signs is the same for "address V2" and for "address with delegates" permissions. `readAuthPreimage` gives `address_v2` for both.
 - A transaction with thousands of levels of nested values can be refused.
@@ -94,7 +94,7 @@ for (const { invocation } of view.operations) {
 
 This is version 0.1.0. It follows a **draft** standard, the Stellar proposal "Contract Display Descriptors", at commit `19e64bc5f3f48b5ee204181e1745c24640f58653`. The draft can change. Nobody outside the project has audited this code.
 
-All 23 public test cases of the proposal agree with this library. They are in `tests/fixtures`, with their MIT license.
+All 23 public test cases of the proposal agree with this library. They are in `tests/fixtures`, with their MIT license. Any JavaScript or TypeScript reader can run the same cases with the conformance kit in [`kit/`](kit/README.md).
 
 ## For developers
 
@@ -111,6 +111,8 @@ npm run build
 | `npm run typecheck` | Checks the types |
 | `npm run lint` | Checks the code style |
 | `npm test` | Runs the unit and integration tests |
+| `npm run conformance` | Runs the 23 public conformance cases via `kit/` |
+| `npm run test:package` | Packs and checks the built package tarball |
 
 More documents: [roadmap](ROADMAP.md), [project structure](docs/project_structure.md), [constraints for AI agents](docs/Constraints.md), [architecture](docs/ARCHITECTURE.md), [data flow](docs/FLOW.md) and [decisions](docs/Decision.md).
 
