@@ -1,6 +1,6 @@
 // Drop-in Wallet Integration Kit for stellar_signXDR and stellar_signAuthEntry (Freighter, LOBSTR, WalletConnect).
 import {
-  type AuthEntryView, type DescriptorSource, en, type InvocationView, type PhrasePack,
+  type AuthEntryView, type AuthNodeView, type DescriptorSource, en, type InvocationView, type PhrasePack,
   readAuthPreimage, readTransaction, type Resolver, toSentence, type TransactionView,
 } from "../../src/index.ts";
 import { createRpcResolver, type CuratedToken } from "../../src/rpc.ts";
@@ -41,6 +41,11 @@ export interface SignAuthEntryPrompt {
   hasUnexplained: boolean;
   sentence: string;
   view: AuthEntryView;
+}
+
+function authNodeHasUnexplained(node: AuthNodeView): boolean {
+  const selfUnexplained = "kind" in node.invocation || !node.invocation.described;
+  return selfUnexplained || node.children.some(authNodeHasUnexplained);
 }
 
 function invocationCautions(view: InvocationView): string[] {
@@ -108,7 +113,9 @@ export function createWalletClearSigner(options: WalletKitOptions) {
         kind: "stellar_signXDR",
         source: view.source,
         ...(view.feeSource !== undefined ? { feeSource: view.feeSource } : {}),
-        hasUnexplained: operations.some((op) => !op.described),
+        hasUnexplained:
+          operations.some((op) => !op.described)
+          || view.operations.some((op) => op.auth.some((entry) => authNodeHasUnexplained(entry.root))),
         operations,
         view,
       };
@@ -123,14 +130,13 @@ export function createWalletClearSigner(options: WalletKitOptions) {
         ...(signal ? { signal } : {}),
       });
       const rootInv = view.root.invocation;
-      const described = !("kind" in rootInv) && rootInv.described;
       const sentence = "kind" in rootInv ? "Create contract" : toSentence(rootInv, pack);
       return {
         kind: "stellar_signAuthEntry",
         authorizer: view.authorizer,
         expirationLedger: view.expirationLedger,
         addressNotSigned: view.addressNotSigned,
-        hasUnexplained: !described,
+        hasUnexplained: authNodeHasUnexplained(view.root),
         sentence,
         view,
       };
