@@ -9,12 +9,48 @@ export interface CuratedToken {
   decimals: number;
 }
 
+/**
+ * Optional cache for decoded Wasm contract specs, keyed by 64-character lowercase SHA-256 Wasm hash.
+ * Sound to share across readings because a Wasm hash is content-addressed and immutable.
+ */
+export interface WasmSpecCache {
+  get(wasmHash: string): xdr.ScSpecEntry[] | null | undefined | Promise<xdr.ScSpecEntry[] | null | undefined>;
+  set(wasmHash: string, spec: xdr.ScSpecEntry[] | null): void | Promise<void>;
+}
+
+/** Creates a bounded in-memory LRU cache for immutable Wasm contract specs. */
+export function createMemorySpecCache(maxEntries = 256): WasmSpecCache {
+  const limit = Math.max(1, Math.floor(maxEntries));
+  const store = new Map<string, xdr.ScSpecEntry[] | null>();
+  return {
+    get(hash: string): xdr.ScSpecEntry[] | null | undefined {
+      const key = hash.toLowerCase();
+      if (!store.has(key)) return undefined;
+      const value = store.get(key) ?? null;
+      store.delete(key);
+      store.set(key, value);
+      return value;
+    },
+    set(hash: string, spec: xdr.ScSpecEntry[] | null): void {
+      const key = hash.toLowerCase();
+      store.delete(key);
+      store.set(key, spec);
+      if (store.size > limit) {
+        const oldest = store.keys().next().value;
+        if (oldest !== undefined) store.delete(oldest);
+      }
+    },
+  };
+}
+
 export interface RpcOptions {
   rpcUrl: string;
   networkPassphrase: string;
   /** The ledger of a transaction that already ran. A contract that changed later is not resolved. */
   asOfLedger?: number;
   curatedTokens?: readonly CuratedToken[];
+  /** Optional shared cache for immutable Wasm contract specs (`wasmHash -> ScSpecEntry[] | null`). */
+  specCache?: WasmSpecCache;
   /** For tests or a special connection. */
   fetch?: typeof globalThis.fetch;
   /** Cancels in-flight RPC requests when aborted, throwing ReadbackError with code "aborted". */
@@ -207,6 +243,26 @@ export async function fetchWasm(options: RequestOptions, hash: string): Promise<
 export function createRpcResolver(options: RpcOptions): Resolver {
   const specs = new Map<string, Promise<xdr.ScSpecEntry[] | null>>(); // a Wasm hash never changes its content
   const curated = new Map((options.curatedTokens ?? []).map((t) => [t.contract, t]));
+  const externalCache = options.specCache;
+
+  const readExternalCache = async (hash: string): Promise<xdr.ScSpecEntry[] | null | undefined> => {
+    if (!externalCache) return undefined;
+    try {
+      return await externalCache.get(hash);
+    } catch {
+      return undefined;
+    }
+  };
+
+  const writeExternalCache = (hash: string, spec: xdr.ScSpecEntry[] | null): void => {
+    if (!externalCache) return;
+    try {
+      const pending = externalCache.set(hash, spec);
+      if (pending instanceof Promise) pending.catch(() => {});
+    } catch {
+      // Cache errors must never interrupt transaction reading.
+    }
+  };
 
   const instanceKey = (address: xdr.ScAddress, key: xdr.ScVal): xdr.LedgerKey =>
     xdr.LedgerKey.contractData(
@@ -220,7 +276,14 @@ export function createRpcResolver(options: RpcOptions): Resolver {
   const specOf = (hash: string): Promise<xdr.ScSpecEntry[] | null> => {
     let found = specs.get(hash);
     if (!found) {
-      found = fetchWasm(options, hash).then((code) => code && specFromWasm(code));
+      found = (async () => {
+        const cached = await readExternalCache(hash);
+        if (cached !== undefined) return cached;
+        const code = await fetchWasm(options, hash);
+        const spec = code && specFromWasm(code);
+        writeExternalCache(hash, spec);
+        return spec;
+      })();
       found.catch(() => specs.delete(hash)); // a network error must not stay in the cache
       specs.set(hash, found);
     }
@@ -320,14 +383,26 @@ export function createRpcResolver(options: RpcOptions): Resolver {
 
     // 3. Batch-fetch all uncached Wasm code entries, verifying each hash against the returned bytes.
     const badCode = new Map<string, ReadbackError>();
-    const uncachedHashes = [...new Set(pendingWasm.values())].filter((hash) => !specs.has(hash));
+    const uniqueHashes = [...new Set(pendingWasm.values())];
+    const uncachedHashes: string[] = [];
+    for (const hash of uniqueHashes) {
+      if (specs.has(hash)) continue;
+      const cached = await readExternalCache(hash);
+      if (cached !== undefined) {
+        specs.set(hash, Promise.resolve(cached));
+      } else {
+        uncachedHashes.push(hash);
+      }
+    }
     if (uncachedHashes.length > 0) {
       const codeKeys = uncachedHashes.map((hash) => ({ hash, key: contractCodeKey(hash) }));
       const fetchedCode = await ledgerEntries(options, codeKeys.map((item) => item.key));
       for (const { hash, key } of codeKeys) {
         try {
           const code = verifiedWasm(fetchedCode.get(key.toXdr("base64")), hash);
-          specs.set(hash, Promise.resolve(code && specFromWasm(code)));
+          const spec = code && specFromWasm(code);
+          specs.set(hash, Promise.resolve(spec));
+          writeExternalCache(hash, spec);
         } catch (error) {
           if (!(error instanceof ReadbackError)) throw error;
           badCode.set(hash, error); // not in the cache, so that a later read asks again
