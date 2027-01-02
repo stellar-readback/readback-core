@@ -57,11 +57,21 @@ const DEFAULT_MAX_CONTRACTS = 200;
 const EMPTY_SPEC: SpecIndex = { functions: new Map(), structs: new Map() };
 
 function throwIfAborted(signal?: AbortSignal): void {
-  if (signal?.aborted) throw new ReadbackError("aborted", "Reading was cancelled.", { cause: signal.reason });
+  if (signal?.aborted) throw aborted(signal.reason);
+}
+
+function aborted(cause?: unknown): ReadbackError {
+  return new ReadbackError("aborted", "Reading was cancelled.", { cause });
 }
 
 function isAbortedError(error: unknown, signal?: AbortSignal): boolean {
   return (error instanceof ReadbackError && error.code === "aborted") || Boolean(signal?.aborted);
+}
+
+/** The error to throw for a call that was cancelled, or null when it failed for another reason. */
+function cancellation(error: unknown, signal?: AbortSignal): ReadbackError | null {
+  if (!isAbortedError(error, signal)) return null;
+  return error instanceof ReadbackError && error.code === "aborted" ? error : aborted(error);
 }
 
 /** One read. It asks the resolver and the descriptor source only one time for each item. */
@@ -119,11 +129,8 @@ class Reader {
         if (info) this.contracts.set(id, Promise.resolve(this.toResolved(id, info)));
       }
     } catch (error) {
-      if (isAbortedError(error, this.ctx.signal)) {
-        throw error instanceof ReadbackError && error.code === "aborted"
-          ? error
-          : new ReadbackError("aborted", "Reading was cancelled.", { cause: error });
-      }
+      const cancelled = cancellation(error, this.ctx.signal);
+      if (cancelled) throw cancelled;
       for (const id of allowed) {
         this.contracts.set(id, Promise.resolve({ kind: "unresolved", reason: "contract_source_failed" }));
       }
@@ -138,11 +145,8 @@ class Reader {
       try {
         info = await this.ctx.resolver.contract(contract);
       } catch (error) {
-        if (isAbortedError(error, this.ctx.signal)) {
-          throw error instanceof ReadbackError && error.code === "aborted"
-            ? error
-            : new ReadbackError("aborted", "Reading was cancelled.", { cause: error });
-        }
+        const cancelled = cancellation(error, this.ctx.signal);
+        if (cancelled) throw cancelled;
         return { kind: "unresolved", reason: "contract_source_failed" };
       }
       throwIfAborted(this.ctx.signal);
