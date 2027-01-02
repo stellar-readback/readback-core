@@ -1,6 +1,6 @@
 {
   "name": "stellar-readback",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Shows what a Stellar contract call does, in clear text, or shows the raw call with a reason.",
   "license": "Apache-2.0",
   "repository": {
