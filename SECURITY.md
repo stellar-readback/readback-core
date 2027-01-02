@@ -23,3 +23,7 @@ Problems that are important here:
 - a call that Readback explains incorrectly, or a hidden value that it does not mention
 - a label file, a token name or network data that can change what the reader sees
 - a pasted transaction or secret that leaves the computer
+
+## Known Upstream Advisories
+
+- `npm audit` may flag transitive `axios` advisories pulled in by `@stellar/stellar-sdk`. Readback does not import or call `axios` (it uses native `fetch` in `stellar-readback/rpc` and only XDR/StrKey primitives from `@stellar/stellar-sdk`). Dependabot tracks `@stellar/stellar-sdk` weekly to adopt upstream fixes as soon as they ship.
