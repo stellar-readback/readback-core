@@ -38,6 +38,7 @@
     "test:integration": "vitest run tests/integration",
     "test:package": "node tests/package/pack.mjs",
     "conformance": "node kit/cli.ts",
+    "fuzz": "node tests/fuzz/fuzz.ts",
     "test": "vitest run tests/unit tests/integration",
     "prepack": "npm run build"
   },
