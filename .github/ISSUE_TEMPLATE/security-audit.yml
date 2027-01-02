@@ -1,0 +1,43 @@
+name: Schedule External Security Review
+description: Track scoping, firm outreach, SCF Audit Bank submission, and remediation for an external security audit.
+title: "[Security Audit]: External review for wallet integration"
+labels: ["security"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to schedule and track an external security review before major wallet integrations. See `docs/security-audit-rfp.md` for the full scope and RFP template.
+  - type: input
+    id: target-commit
+    attributes:
+      label: Frozen commit SHA(s)
+      description: Exact main commit SHAs for readback-core, readback-cli, and readback-web.
+      placeholder: "readback-core@<sha>, readback-cli@<sha>, readback-web@<sha>"
+    validations:
+      required: true
+  - type: input
+    id: funding-path
+    attributes:
+      label: Funding / Audit Partner
+      description: e.g., SCF Security Audit Bank, OtterSec, Runtime Verification, OpenZeppelin, Certora.
+      placeholder: "SCF Audit Bank / OtterSec"
+    validations:
+      required: true
+  - type: input
+    id: target-window
+    attributes:
+      label: Target review window
+      placeholder: "2027-02-01 to 2027-02-14"
+    validations:
+      required: true
+  - type: checkboxes
+    id: pre-audit-checks
+    attributes:
+      label: Pre-audit readiness checklist
+      options:
+        - label: "All CI, CodeQL, conformance (23/23), and fuzzing checks pass on main"
+          required: true
+        - label: "At least 5 top mainnet protocols have human-reviewed labels"
+        - label: "Audit scope in docs/security-audit-rfp.md matches the frozen commits"
+          required: true
+        - label: "Wallet integration partner (e.g., Freighter / LOBSTR) reviewed the prompt API"
