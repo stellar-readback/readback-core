@@ -1,59 +1,81 @@
 # readback-core
 
 [![CI](https://github.com/stellar-readback/readback-core/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/stellar-readback/readback-core/actions/workflows/ci.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/stellar-readback/readback-core/badge)](https://scorecard.dev/viewer/?uri=github.com/stellar-readback/readback-core)
+[![Docs](https://img.shields.io/badge/docs-readback--docs-0f172a.svg)](https://stellar-readback.github.io/readback-docs/)
 [![Open the page](https://img.shields.io/badge/open-the_page-17529c.svg)](https://stellar-readback.vercel.app)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-When you sign a transaction, you agree to everything in it. Most wallets show a contract call as a list of codes, so you cannot see what you agree to.
+When you sign a Stellar transaction, you agree to everything inside it. Most wallets show a Soroban contract call as raw function names, contract IDs, and unscaled integers, so you cannot see what you are approving.
 
-Readback reads the call and says it back in plain words:
+`readback-core` (`stellar-readback`) is the zero-network TypeScript library that decodes Stellar transactions, Soroban contract calls, and authorization preimages into clear sentences:
 
 > Swap 100 XLM for at least 24 USDC
 
-![The Readback page explains a contract call: "Swap 100 XLM for at least 24 USDC", then the values, what Readback does not know, and that no person has reviewed the labels](https://raw.githubusercontent.com/stellar-readback/readback-web/main/docs/images/swap.png)
+If any single check fails, `readback-core` never guesses. It drops the label and returns the full raw call together with an exact machine-readable `ReasonCode`.
 
-If it is not sure, it does not guess. It shows the full call and tells you why there is no explanation.
+If you want to inspect a transaction in your browser now, open <https://stellar-readback.vercel.app>. For the full ecosystem reference, open <https://stellar-readback.github.io/readback-docs/>.
 
-This repo is the library. If you want to read a transaction now, open <https://stellar-readback.vercel.app>.
+---
 
-## What is different here
+## Why Readback is different
 
-Readback says what a **contract call** means, with words that belong to one exact version of the contract:
+- **Exact version binding.** Every label file binds to the 64-character SHA-256 Wasm hash of one contract build. If a contract upgrades its code on-chain, old labels stop immediately and Readback shows the raw call.
+- **Evidence-backed `auth` rules.** Each label file has a companion review record linking source code and build proof. Without proof, `auth` paths are rejected and authorization entries stay raw.
+- **Fail-closed decoding.** Missing contract specs, mismatched argument types, disagreeing token scales, invalid token symbols, or unmapped enums immediately fall back to raw values with a reason code.
+- **Zero-network core entry.** Importing `stellar-readback` makes no network requests. Network access lives strictly in the separate `stellar-readback/rpc` entry point.
 
-- **Exact version.** Each label file belongs to the hash of the contract code. If the contract gets new code, the labels stop, and you see the raw call.
-- **Evidence.** Each label file has a review file: where the source code is, and what proves that the contract on the network came from it. If there is no proof, the file says so.
-- **No guess.** If one check fails, there is no explanation, only the raw call and the reason.
+### Readback and SoroSentinel Guard
 
-**Readback and SoroSentinel Guard.** The maintainer of Readback also works on [SoroSentinel Guard](https://github.com/SoroSentinel/Sorosentinel-guard). The two answer different questions:
+The maintainer of Readback also works on [SoroSentinel Guard](https://github.com/SoroSentinel/Sorosentinel-guard). The two tools answer different questions before signing:
 
-| | Question | How |
+| Tool | Question | How |
 |---|---|---|
-| Readback | What does this call mean? | Labels for each contract version, in English, Spanish and French |
-| Guard | What can this transaction do to my accounts? | Simulation, balance changes, and a list of findings |
+| **Readback** | What does this call mean? | Spec-validated labels per exact contract Wasm hash in English, Spanish, and French |
+| **SoroSentinel Guard** | What can this transaction do to my accounts? | Simulation, balance changes, and a list of findings |
 
-Readback does not simulate, and it does not look for risks. Guard has no labels for each contract. You can use the two together.
+Readback does not simulate transactions or score risks. SoroSentinel Guard does not maintain per-version contract labels. Wallets and signers can use both together.
 
-## How it works
+---
 
-1. A developer writes a **label file** for a contract. It gives a plain name to each value.
-2. Readback finds the contract on the network and compares the label file with the interface of the contract.
-3. If each check is correct, Readback shows the labels. If one check fails, Readback shows the raw call and a reason.
+## How the 8-step decision pipeline works
 
-A label is a statement by its author. It does not show that a contract is honest.
+For every Soroban contract call, `src/read.ts` runs eight checks in strict order. The first failure stops explanation and produces a raw view (`described: false`):
 
-## Use it
+1. **Resolve contract:** Look up the contract ID via `Resolver.contract(id)` to get a Wasm hash + `ScSpecEntry[]`, a Stellar Asset Contract (SAC), or an unresolved reason.
+2. **Verify SAC hash:** For a Stellar asset, recompute `assetContractId(asset, networkPassphrase)` and confirm it matches the contract ID before applying built-in SAC rules.
+3. **Parse descriptor:** Load raw JSON text from `DescriptorSource.find(wasmHash)`, parse strictly (rejecting duplicate keys and >500 nesting levels), confirm `wasm_hashes` contains the hash, and find the function entry.
+4. **Validate against spec:** Compare every declared field path, format, and option against the Wasm's `contractspecv0` interface.
+5. **Check permission rule:** For authorization entries, require an explicit `auth` path on the function descriptor.
+6. **Match arguments:** Walk each declared field path through the call's `ScVal` arguments and verify types.
+7. **Verify authorizer:** For authorization entries, confirm the address at `auth` matches the entry's authorizer.
+8. **Format values:** Scale token amounts (failing if two token sources disagree on decimals or if the symbol is invalid ASCII), format timestamps, durations, percentages, booleans, and enums.
 
-The package is not on npm yet. Use it from a folder beside your project (`"stellar-readback": "file:../readback-core"`).
+A label is a statement by its author. It does not prove that a contract is honest.
+
+---
+
+## Usage and API reference
+
+The package is not on npm yet. Consume it from a sibling folder (`"stellar-readback": "file:../readback-core"`).
 
 ```ts
 import { en, readTransaction, toSentence } from "stellar-readback";
 import { createRpcResolver } from "stellar-readback/rpc";
 
 const networkPassphrase = "Public Global Stellar Network ; September 2015";
+const controller = new AbortController();
+
 const view = await readTransaction(envelopeXdr, {
   networkPassphrase,
-  resolver: createRpcResolver({ rpcUrl: "https://mainnet.sorobanrpc.com", networkPassphrase }),
-  // Return the JSON text of the label file for this Wasm hash, or null.
+  signal: controller.signal,
+  maxContracts: 200,
+  resolver: createRpcResolver({
+    rpcUrl: "https://mainnet.sorobanrpc.com",
+    networkPassphrase,
+    signal: controller.signal,
+  }),
+  // Return the raw JSON text of the label file for this Wasm hash, or null.
   descriptors: { find: async (wasmHash) => labels.get(wasmHash) ?? null },
 });
 
@@ -62,77 +84,107 @@ for (const { invocation } of view.operations) {
 }
 ```
 
-| Function | What it does |
+### Main entry (`stellar-readback`)
+
+| Export | What it does |
 |---|---|
-| `readTransaction(xdr, context)` | Reads a transaction and its permissions |
-| `readAuthPreimage(xdr, context)` | Reads one permission that a wallet must sign |
-| `readInvocation(call, context)` | Reads one contract call |
-| `parseDescriptor(text)` | Reads a label file and checks its format |
-| `validateDescriptor(document, spec)` | Compares a label file with a contract interface |
-| `toSentence(view, phrases)` | Makes one sentence |
+| `readTransaction(xdr, context)` | Decodes V0, V1, and fee-bump envelopes, conditions, 23 classic operations, contract calls, and authorization trees |
+| `readAuthPreimage(xdr, context)` | Decodes a single wallet authorization preimage |
+| `readInvocation(call, context)` | Decodes one Soroban contract invocation |
+| `parseDescriptor(text)` | Strictly parses descriptor JSON (rejects duplicate keys and deep nesting) and validates top-level structure |
+| `validateDescriptor(document, spec)` | Validates every function descriptor and field path against an `ScSpecEntry[]` interface |
+| `validateStructure(document)` | Validates descriptor structure offline without a contract spec |
+| `toSentence(view, phrases)` / `sentenceParts(view, phrases)` | Renders a sentence string or structured UI parts using a `PhrasePack` |
+| `formatAmount`, `formatPercent`, `formatTimestamp`, `formatDuration` | Exact decimal and unit formatters |
+| `specFromWasm`, `wasmHash`, `assetContractId` | Extracts `contractspecv0`, computes SHA-256 Wasm hash, and derives SAC IDs |
 
-`stellar-readback/rpc` reads contracts from a Stellar RPC server. It sends contract IDs, ledger keys and transaction hashes. It never sends the transaction itself. If the server answers with HTTP 429, 502, 503 or 504, it retries once within the request timeout (following `Retry-After` up to 3 seconds).
+### RPC entry (`stellar-readback/rpc`)
 
-## What to show to a person
+| Export | What it does |
+|---|---|
+| `createRpcResolver(options)` | Creates a `Resolver` that batches `getLedgerEntries` (up to 200 keys), retries HTTP 429/502/503/504 once (honoring `Retry-After` up to 3s), supports `AbortSignal`, and checks `asOfLedger` for past transactions |
+| `findTransaction(options, hash)` | Fetches a recent transaction envelope, ledger sequence, and success status |
+| `fetchWasm(options, hash)` | Downloads Wasm bytecode and verifies its SHA-256 hash matches the requested hash |
+| `fetchNetworkPassphrase(options)` | Queries `getNetwork` to verify the RPC server's network passphrase |
+| `rpcRequest(options, method, params)` | Low-level JSON-RPC helper with a 15-second timeout |
 
-- Always make the raw call available (`raw`), also when there is an explanation.
-- `unverified` means that the token contract gave its own name and scale. Any contract can use any name.
-- `omitted` counts the parameters with no label. `unshownItems` counts the list items with no label, and `unshownMembers` counts the members of a struct or a tuple. Tell the reader about them. Subtract `outsideFields` from `omitted`: these fields point outside a list and are not values.
-- `conditions` has the fee, the memo and the time limits. A wrong memo can send a payment to a different customer of an exchange.
-- `tokenFailed` means that a request failed. Do not say that the token has no scale.
-- `extreme` means that an amount is 0, or the largest number of its type.
-- `addressNotSigned` means that a permission has the old form, in which the signature does not cover the address.
+`stellar-readback/rpc` sends only contract IDs, ledger keys, token contract IDs (simulated with a zero source account), and user-requested transaction hashes. It never sends the pasted transaction envelope.
 
-## Limits
+---
 
-- Readback explains contract calls and 23 classic operations: payment, path payments, sell/buy/passive offers, new account, trustline, account settings, account merge, manage data, claimable balances, trustline flags, clawback, reserve sponsorship, liquidity pool deposit/withdraw, Soroban footprint TTL/restore, and bump sequence. For each other operation, it shows the raw contents and says that it does not explain them.
-- An RPC server gives only the current state of a contract. For a transaction that already ran, Readback shows the raw call if the contract changed in a later ledger. If it changed in the same ledger, the order is not known, and Readback uses the current state.
-- The data that a wallet signs is the same for "address V2" and for "address with delegates" permissions. `readAuthPreimage` gives `address_v2` for both.
-- A transaction with thousands of levels of nested values can be refused.
+## Mandatory UI display rules
 
-## Status
+Any wallet or interface displaying `readback-core` output should surface these fields to the signer:
 
-This is version 0.1.0. It follows a **draft** standard, the Stellar proposal "Contract Display Descriptors", at commit `19e64bc5f3f48b5ee204181e1745c24640f58653`. The draft can change. Nobody outside the project has audited this code.
+- Always keep the raw call (`raw`) accessible, even when `described: true`.
+- Mark `unverified: true` fields clearly (the token contract supplied its own symbol/decimals; any contract can claim any name).
+- Report label gaps: `omitted - (outsideFields ?? 0)` unlabeled parameters, `unshownItems` for partially labeled lists, and `unshownMembers` for partially labeled structs or tuples.
+- Always show `conditions` (fee, memo, time bounds, ledger bounds, sequence rules, and extra signers). A wrong memo can route an exchange deposit to another customer.
+- Surface `tokenFailed: true` (lookup failed — do not claim the token has zero decimals), `extreme: "zero" | "largest"`, and `addressNotSigned: true` (legacy permission where the signature does not cover the address).
 
-All 23 public test cases of the proposal agree with this library. They are in `tests/fixtures`, with their MIT license. Any JavaScript or TypeScript reader can run the same cases with the conformance kit in [`kit/`](kit/README.md).
+---
+
+## Coverage and limits
+
+- **23 classic Stellar operations** explained natively: payment, path payments (strict send/receive), sell/buy/passive offers, create account, change trust, set options, account merge, manage data, create/claim claimable balances, set trustline flags, clawback and clawback claimable balance, begin/end/revoke sponsorship, liquidity pool deposit/withdraw, Soroban extend/restore footprint TTL, and bump sequence. All other operations render raw fields with a note.
+- **RPC state limit:** Stellar RPC serves only current ledger state. For past transactions, Readback falls back to raw (`state_changed_since`) if the contract entry changed in a later ledger. Same-ledger upgrade ordering is not exposed by RPC.
+- **Auth preimage equivalence:** `address_v2` and `address_with_delegates` sign the same preimage format; `readAuthPreimage` reports `address_v2` for both.
+- **Nesting limit:** Deeply nested values (thousands of levels) can be refused to prevent DoS.
+
+---
+
+## Status and conformance kit
+
+This is version `0.1.0`. It follows the **draft** Stellar proposal "Contract Display Descriptors" at commit `19e64bc5f3f48b5ee204181e1745c24640f58653`. Nobody outside the project has audited this code yet.
+
+All **23 / 23 public conformance cases** of the proposal pass. They live in `tests/fixtures/public-cases` (MIT license). Any third-party JavaScript or TypeScript clear-signing reader can run the exact same suite with the conformance kit in [`kit/`](kit/README.md):
+
+```sh
+npm run conformance
+npm run conformance -- --adapter ./path/to/your-adapter.ts --json
+```
+
+---
 
 ## For developers
 
-To use this package, you need Node 22.12 or later. To develop it, you need Node 22.18 or later. This repo uses no sibling repo.
+Requirements: Node `22.12+` to consume, Node `22.18+` to develop. This repository needs no sibling repo and requires no runtime environment variables (see [.env.example](.env.example)).
 
 ```sh
 npm ci
 npm run build
+npm test
 ```
 
 | Command | What it does |
 |---|---|
-| `npm run build` | Makes `dist/` |
-| `npm run typecheck` | Checks the types |
-| `npm run lint` | Checks the code style |
-| `npm test` | Runs the unit and integration tests |
+| `npm run build` | Compiles TypeScript into `dist/` |
+| `npm run typecheck` | Runs `tsc --noEmit` |
+| `npm run lint` | Runs ESLint |
+| `npm test` | Runs all 794 unit and integration tests |
 | `npm run conformance` | Runs the 23 public conformance cases via `kit/` |
-| `npm run test:package` | Packs and checks the built package tarball |
+| `npm run test:package` | Packs and verifies the npm tarball |
 
-More documents: [roadmap](ROADMAP.md), [project structure](docs/project_structure.md), [constraints for AI agents](docs/Constraints.md), [architecture](docs/ARCHITECTURE.md), [data flow](docs/FLOW.md) and [decisions](docs/Decision.md).
+More documents: [Docs site](https://stellar-readback.github.io/readback-docs/), [roadmap](ROADMAP.md), [architecture](docs/ARCHITECTURE.md), [data flow](docs/FLOW.md), [decisions](docs/Decision.md), [project structure](docs/project_structure.md), and [constraints for AI agents](docs/Constraints.md).
 
-## Help
+## Help and security
 
-You can help with code, labels or words. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup in one block, and the [open issues](https://github.com/stellar-readback/readback-core/issues) say what is necessary.
-
-| Maintainer | Questions | Security problems |
+| Maintainer | Questions & Issues | Security |
 |---|---|---|
-| [@Teescom](https://github.com/Teescom) | [Open an issue](https://github.com/stellar-readback/readback-core/issues/new/choose) | [Report in private](https://github.com/stellar-readback/readback-core/security/advisories/new) |
+| [@Teescom](https://github.com/Teescom) | [Open an issue](https://github.com/stellar-readback/readback-core/issues/new/choose) | [Report privately](https://github.com/stellar-readback/readback-core/security/advisories/new) |
 
-## The four repos
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+
+## The five repos
 
 | Repo | What it is |
 |---|---|
 | [`readback-core`](https://github.com/stellar-readback/readback-core) | The library that reads a call and explains it |
-| [`readback-cli`](https://github.com/stellar-readback/readback-cli) | The command line tool to write, check and use label files |
+| [`readback-cli`](https://github.com/stellar-readback/readback-cli) | The command-line tool to write, check, and use label files |
 | [`readback-labels`](https://github.com/stellar-readback/readback-labels) | The label files, with the evidence for each one |
 | [`readback-web`](https://github.com/stellar-readback/readback-web) | The web page for everybody |
+| [`readback-docs`](https://github.com/stellar-readback/readback-docs) | The technical documentation site |
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE). The public test cases in `tests/fixtures/public-cases` have an MIT license. See [NOTICE](NOTICE).
+Apache-2.0. See [LICENSE](LICENSE). The public test cases in `tests/fixtures/public-cases` use the MIT license; see [NOTICE](NOTICE).
